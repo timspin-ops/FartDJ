@@ -388,20 +388,20 @@
         if (!Ctx) throw new Error('Web Audio API unavailable.');
         this.ctx = new Ctx({ latencyHint: 'interactive' });
 
-        // Clean headroom-staged master bus: compressor -> soft brickwall limiter -> gain -> analyser
+        // Loud, punchy headroom-staged master bus: compressor -> soft limiter -> masterGain (1.0)
         this.compressor = this.ctx.createDynamicsCompressor();
-        this.compressor.threshold.value = -16;
-        this.compressor.knee.value = 16;
-        this.compressor.ratio.value = 3.5;
-        this.compressor.attack.value = 0.008;
-        this.compressor.release.value = 0.18;
+        this.compressor.threshold.value = -8;
+        this.compressor.knee.value = 12;
+        this.compressor.ratio.value = 3.0;
+        this.compressor.attack.value = 0.006;
+        this.compressor.release.value = 0.14;
 
         this.limiter = this.ctx.createWaveShaper();
         this.limiter.curve = makeSoftLimiterCurve();
         this.limiter.oversample = 'none';
 
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = 0.82;
+        this.masterGain.gain.value = 1.15;
 
         this.masterAnalyser = this.ctx.createAnalyser();
         this.masterAnalyser.fftSize = 256;
@@ -467,8 +467,117 @@
       if (!resp.ok) throw new Error('Failed to fetch ' + filename);
       const arr = await resp.arrayBuffer();
       const buf = await ctx.decodeAudioData(arr);
+      // Peak-normalize every loaded fart so quiet recordings play loud & even!
+      let peak = 0;
+      for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+        const d = buf.getChannelData(ch);
+        for (let i = 0; i < d.length; i++) {
+          const a = Math.abs(d[i]);
+          if (a > peak) peak = a;
+        }
+      }
+      if (peak > 0.001 && peak < 0.92) {
+        const scale = 0.94 / peak;
+        for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+          const d = buf.getChannelData(ch);
+          for (let i = 0; i < d.length; i++) d[i] *= scale;
+        }
+      }
       this.rawBuffers.set(filename, buf);
       return buf;
+    }
+
+    /**
+     * Generates a clean 2D reference waveform silhouette of the ACTUAL target instrument
+     * (Kick, Snare, Hi-Hat, Bongo, Clap, Bass, Lead, Riser) so users see what shape to drag their fart into!
+     */
+    getTargetInstrumentPeaks(roleId, numBars = 120) {
+      const out = new Float32Array(numBars);
+      for (let i = 0; i < numBars; i++) {
+        const t = i / (numBars - 1);
+        let v = 0;
+        if (roleId === 'kick') {
+          v = Math.exp(-t * 5.2) * (0.72 + 0.28 * Math.abs(Math.sin(t * 28 * (1 - t * 0.6))));
+        } else if (roleId === 'snare') {
+          v = Math.exp(-t * 4.4) * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7 + t * 14)));
+        } else if (roleId === 'hihat') {
+          v = Math.exp(-t * 9.5) * (0.45 + 0.55 * Math.abs(Math.sin(i * 3.1)));
+        } else if (roleId === 'bongo') {
+          v = Math.exp(-t * 3.6) * (0.5 + 0.5 * Math.abs(Math.sin(t * 36)));
+        } else if (roleId === 'clap') {
+          const b1 = Math.exp(-Math.pow((t - 0.08) / 0.055, 2));
+          const b2 = Math.exp(-Math.pow((t - 0.22) / 0.06, 2)) * 0.85;
+          const b3 = Math.exp(-Math.pow((t - 0.36) / 0.14, 2)) * 0.9;
+          v = Math.min(1, b1 + b2 + b3) * (0.68 + 0.32 * Math.abs(Math.sin(i * 2.1)));
+        } else if (roleId === 'bass') {
+          const env = Math.min(1, t * 10) * Math.pow(1 - t * 0.72, 0.9);
+          v = env * (0.7 + 0.3 * Math.abs(Math.sin(t * 42)));
+        } else if (roleId === 'lead') {
+          const env = Math.min(1, t * 7) * (1 - Math.pow(t, 2.4) * 0.8);
+          v = env * (0.65 + 0.35 * Math.abs(Math.sin(t * 58)));
+        } else {
+          v = Math.pow(t, 1.35) * (1 - Math.max(0, (t - 0.86) / 0.14)) * (0.75 + 0.25 * Math.abs(Math.sin(t * 46)));
+        }
+        out[i] = clamp(v, 0.02, 1);
+      }
+      return out;
+    }
+
+    /**
+     * Plays a clean synthesized reference sound of the real target instrument (Kick/Snare/etc.)
+     * so users can A/B compare their molded fart against the real thing!
+     */
+    playTargetInstrument(roleId) {
+      const ctx = this.ensureContext();
+      const t0 = ctx.currentTime;
+      const g = ctx.createGain();
+      g.connect(this.compressor);
+      if (roleId === 'kick') {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(160, t0);
+        osc.frequency.exponentialRampToValueAtTime(42, t0 + 0.20);
+        g.gain.setValueAtTime(0.85, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+        osc.connect(g); osc.start(t0); osc.stop(t0 + 0.30);
+        osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
+      } else if (roleId === 'snare' || roleId === 'clap' || roleId === 'hihat') {
+        const n = ctx.createBufferSource();
+        n.buffer = this.noiseBuffer;
+        const f = ctx.createBiquadFilter();
+        f.type = roleId === 'hihat' ? 'highpass' : 'bandpass';
+        f.frequency.value = roleId === 'hihat' ? 5200 : roleId === 'clap' ? 1850 : 1500;
+        f.Q.value = roleId === 'clap' ? 2.0 : 1.0;
+        const dur = roleId === 'hihat' ? 0.10 : 0.24;
+        g.gain.setValueAtTime(roleId === 'hihat' ? 0.45 : 0.65, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        n.connect(f); f.connect(g); n.start(t0); n.stop(t0 + dur + 0.02);
+        n.onended = () => { try { n.disconnect(); f.disconnect(); g.disconnect(); } catch (_) {} };
+      } else if (roleId === 'bongo') {
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(210, t0);
+        osc.frequency.exponentialRampToValueAtTime(340, t0 + 0.05);
+        osc.frequency.exponentialRampToValueAtTime(190, t0 + 0.18);
+        g.gain.setValueAtTime(0.75, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+        osc.connect(g); osc.start(t0); osc.stop(t0 + 0.24);
+        osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
+      } else {
+        const osc = ctx.createOscillator();
+        osc.type = roleId === 'bass' ? 'sawtooth' : 'square';
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = roleId === 'bass' ? 420 : 1400;
+        osc.frequency.setValueAtTime(roleId === 'bass' ? 65 : roleId === 'riser' ? 180 : 293, t0);
+        if (roleId === 'riser') osc.frequency.exponentialRampToValueAtTime(980, t0 + 0.55);
+        const dur = roleId === 'riser' ? 0.6 : 0.45;
+        g.gain.setValueAtTime(roleId === 'riser' ? 0.05 : 0.45, t0);
+        if (roleId === 'riser') g.gain.linearRampToValueAtTime(0.55, t0 + 0.5);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(f); f.connect(g); osc.start(t0); osc.stop(t0 + dur + 0.02);
+        osc.onended = () => { try { osc.disconnect(); f.disconnect(); g.disconnect(); } catch (_) {} };
+      }
     }
 
     computePeaksFromBuffer(audioBuffer, numBars = 140) {
@@ -570,9 +679,9 @@
       const nodesToDisconnect = [];
       const reg = (n) => { nodesToDisconnect.push(n); return n; };
 
-      // 1. Voice envelope (dramatic sculpting — controls actual loudness curve of the fart!)
+      // 1. Voice envelope (dramatic sculpting — loud & clear on PC speakers!)
       const voiceOut = reg(ctx.createGain());
-      const peakGain = 0.48 * velocity; // Clean headroom so stacked hits NEVER overload!
+      const peakGain = (opts.solo ? 0.92 : 0.64) * velocity;
       const atk = clamp(p.attack || 0.003, 0.001, 0.25);
       voiceOut.gain.setValueAtTime(0.0001, t0);
       const envPts = Array.isArray(p.envelope) && p.envelope.length >= 2 ? p.envelope : [1, 0.5, 0.1, 0];
@@ -585,7 +694,7 @@
       }
       voiceOut.gain.exponentialRampToValueAtTime(0.0001, t0 + targetDur + 0.035);
 
-      // 2. Real Fart Sample Source (the HERO!)
+      // 2. Real Fart Sample Source (the HERO — boosted cleanly!)
       const src = reg(ctx.createBufferSource());
       src.buffer = rawBuf;
 
@@ -820,11 +929,12 @@
       mid.type = 'peaking'; mid.frequency.value = 950; mid.Q.value = 1.0;
       const high = ctx.createBiquadFilter();
       high.type = 'highshelf'; high.frequency.value = 3200;
-      const fader = ctx.createGain(); fader.gain.value = 0.72;
+      const fader = ctx.createGain(); fader.gain.value = 0.92;
       const xfader = ctx.createGain(); xfader.gain.value = 1.0;
+      const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 14000; filter.Q.value = 0.8;
       input.connect(low); low.connect(mid); mid.connect(high);
-      high.connect(fader); fader.connect(xfader); xfader.connect(this.compressor);
-      return { input, low, mid, high, fader, xfader };
+      high.connect(filter); filter.connect(fader); fader.connect(xfader); xfader.connect(this.compressor);
+      return { input, low, mid, high, filter, fader, xfader };
     }
   }
 

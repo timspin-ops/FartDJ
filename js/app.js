@@ -21,6 +21,8 @@
     morphActive: false,
     morphOverrideParams: null,
     morphStepLabel: null,
+    morphProgress: 0,
+    morphPlayhead: -1,
     manifest: [],
     instruments: loadStored(STORAGE_KEY_INST, DEFAULT_INSTRUMENTS),
     tracks: loadStored(STORAGE_KEY_TRK, DEFAULT_TRACKS),
@@ -38,24 +40,14 @@
     decks: {
       A: {
         trackId: null, playing: false, step: -1, timer: null, bus: null,
-        tempo: 1.0, wetBoost: 0, angle: 0, scratching: false, lastAngle: 0, lastChirp: 0,
+        tempo: 1.0, filterPos: 0, angle: 0, scratching: false, lastAngle: 0, lastChirp: 0,
       },
       B: {
         trackId: null, playing: false, step: -1, timer: null, bus: null,
-        tempo: 1.0, wetBoost: 0, angle: 0, scratching: false, lastAngle: 0, lastChirp: 0,
+        tempo: 1.0, filterPos: 0, angle: 0, scratching: false, lastAngle: 0, lastChirp: 0,
       },
     },
     xfader: 0.5,
-
-    // Game
-    gameMode: 'mold',
-    gameScore: 0,
-    gameStreak: 0,
-    mystery: null,
-    pickRole: null,
-    pickWet: null,
-    beatSecret: { kick: [1,0,0,0,1,0,1,0], snare: [0,0,1,0,0,0,1,0] },
-    beatTry: { kick: [0,0,0,0,0,0,0,0], snare: [0,0,0,0,0,0,0,0] },
   };
 
   function $(id) { return document.getElementById(id); }
@@ -123,7 +115,6 @@
     bindWetnessDial();
     bindTracksUI();
     bindDJBooth();
-    bindGameUI();
 
     renderRoles();
     renderMoldBank();
@@ -134,12 +125,11 @@
     renderTracksPalette();
     renderMatrix();
     renderDeckSelects();
-    renderGameChoices();
-    renderBeatMiniGrid();
 
     try {
       state.manifest = await engine.loadManifest();
       renderSampleList('');
+      renderRawTrackDropdown();
       await selectActiveInstrument(state.activeInstId, false);
       toast(`Loaded ${state.manifest.length} farts`);
     } catch (err) {
@@ -167,7 +157,6 @@
         });
         if (t === 'mold') { drawMoldCanvas(); drawWetnessDial(); }
         if (t === 'dj') { drawVinyl('A'); drawVinyl('B'); }
-        if (t === 'game' && !state.mystery) pickNewMystery();
       });
     });
   }
@@ -343,7 +332,7 @@
 
     $('btn-mold-preview').addEventListener('click', async () => {
       const inst = getInst(state.activeInstId);
-      await engine.playInstrument(inst, { rawBuffer: state.activeRawBuffer || undefined });
+      await engine.playInstrument(inst, { solo: true, rawBuffer: state.activeRawBuffer || undefined });
     });
 
     $('btn-audition-raw').addEventListener('click', async () => {
@@ -352,9 +341,20 @@
       const buf = state.activeRawBuffer || (await engine.loadSampleBuffer(inst.sampleFilename));
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(engine.compressor);
+      const g = ctx.createGain();
+      g.gain.value = 0.95;
+      src.connect(g);
+      g.connect(engine.compressor);
       src.start();
+      src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (_) {} };
       toast(`Raw: ${inst.sampleName}`);
+    });
+
+    $('btn-audition-target').addEventListener('click', () => {
+      const inst = getInst(state.activeInstId);
+      const role = ROLES[inst.role] || ROLES.kick;
+      engine.playTargetInstrument(role.id);
+      toast(`Target: Real ${role.label}`);
     });
 
     $('btn-toggle-template').addEventListener('click', (e) => {
@@ -374,7 +374,7 @@
       syncMoldSliders();
       drawMoldCanvas();
       persist();
-      await engine.playInstrument(inst, { rawBuffer: state.activeRawBuffer || undefined });
+      await engine.playInstrument(inst, { solo: true, rawBuffer: state.activeRawBuffer || undefined });
       toast(`Squeezed tight! (${Math.round(inst.params.squeeze * 100)}%)`);
     });
 
@@ -386,7 +386,7 @@
       syncMoldSliders();
       drawMoldCanvas();
       persist();
-      await engine.playInstrument(inst, { rawBuffer: state.activeRawBuffer || undefined });
+      await engine.playInstrument(inst, { solo: true, rawBuffer: state.activeRawBuffer || undefined });
       toast(next > 0.72 ? 'Oscillations boosted!' : 'Oscillations smoothed');
     });
 
@@ -403,7 +403,7 @@
       syncMoldSliders();
       drawMoldCanvas();
       persist();
-      await engine.playInstrument(inst, { rawBuffer: state.activeRawBuffer || undefined });
+      await engine.playInstrument(inst, { solo: true, rawBuffer: state.activeRawBuffer || undefined });
       toast(`Auto-fit to ${role.label} template!`);
     });
 
@@ -471,31 +471,63 @@
     btn.disabled = true;
 
     const steps = [
-      { t: 0.00, label: 'Step 1/5 — 0% Raw Fart (untouched specimen)' },
-      { t: 0.25, label: 'Step 2/5 — 25% Trimmed & lightly shaped' },
-      { t: 0.50, label: 'Step 3/5 — 50% Pitch curve & filter engaging' },
-      { t: 0.75, label: 'Step 4/5 — 75% Squeezed, wet & punchy' },
-      { t: 1.00, label: `Step 5/5 — 100% Pure ${role.label}!` },
+      { t: 0.00, label: 'Step 1/5 — 0% RAW FART (no edits)' },
+      { t: 0.25, label: 'Step 2/5 — 25% Trimmed into window' },
+      { t: 0.50, label: 'Step 3/5 — 50% Shaped + Filter Sweep' },
+      { t: 0.75, label: 'Step 4/5 — 75% Pitch Slam + Squeezed' },
+      { t: 1.00, label: `Step 5/5 — 100% ${role.label.toUpperCase()}!` },
     ];
 
     try {
       const rawBuf = state.activeRawBuffer || (await engine.loadSampleBuffer(inst.sampleFilename));
       for (let i = 0; i < steps.length; i++) {
         const st = steps[i];
+        const prevT = i === 0 ? 0 : steps[i - 1].t;
         const morphed = interpolateParams(inst.params, st.t);
-        state.morphOverrideParams = morphed;
         state.morphStepLabel = `${Math.round(st.t * 100)}% → ${role.short}`;
-        statusEl.textContent = st.label;
-        drawMoldCanvas();
-        await engine.playInstrument(inst, { rawBuffer: rawBuf, paramsOverride: morphed });
-        await new Promise((res) => setTimeout(res, 920));
+        const trimPct = Math.round(((morphed.trimEnd ?? 1) - (morphed.trimStart ?? 0)) * 100);
+        const pitchVal = Math.round(morphed.pitch || 0);
+        const filtVal = Math.round(morphed.filterFreq || 4800);
+        statusEl.textContent = `${st.label}  |  Length: ${trimPct}%  •  Pitch: ${pitchVal >= 0 ? '+' : ''}${pitchVal} st  •  Filter: ${filtVal} Hz`;
+
+        // Smooth visual transition into this step (260 ms)
+        const transStart = performance.now();
+        while (performance.now() - transStart < 260) {
+          const u = (performance.now() - transStart) / 260;
+          const curT = prevT + (st.t - prevT) * u;
+          state.morphProgress = curT;
+          state.morphOverrideParams = interpolateParams(inst.params, curT);
+          state.morphPlayhead = -1;
+          drawMoldCanvas();
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+
+        // Play the step audibly & animate a live playhead sweeping across the wave!
+        state.morphProgress = st.t;
+        state.morphOverrideParams = morphed;
+        engine.playInstrument(inst, { solo: true, rawBuffer: rawBuf, paramsOverride: morphed });
+        const playDurMs = Math.max(260, Math.min(720, Math.round((morphed.decay || 0.35) * 1000)));
+        const playStart = performance.now();
+        while (performance.now() - playStart < playDurMs) {
+          state.morphPlayhead = Math.min(1, (performance.now() - playStart) / playDurMs);
+          drawMoldCanvas();
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+        state.morphPlayhead = -1;
+        await new Promise((res) => setTimeout(res, 180));
       }
+      // Finish with a crisp hit of the real target instrument for comparison!
+      statusEl.textContent = `Compare: That was your fart as a ${role.label}! Playing real ${role.label} target...`;
+      engine.playTargetInstrument(role.id);
+      await new Promise((res) => setTimeout(res, 600));
     } finally {
       state.morphOverrideParams = null;
       state.morphStepLabel = null;
+      state.morphProgress = 0;
+      state.morphPlayhead = -1;
       state.morphActive = false;
       btn.disabled = false;
-      statusEl.innerHTML = 'Drag the <b>green S/E bars</b> to trim • Drag the <b>5 round nodes</b> into the dashed <b>2D template</b> to sculpt dynamics';
+      statusEl.innerHTML = 'Drag the <b>green S/E bars</b> to trim • Drag the <b>5 round nodes</b> into the white <b>target instrument</b> shape';
       drawMoldCanvas();
     }
   }
@@ -533,72 +565,75 @@
     }
     ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
 
-    // 1. Ghost raw fart waveform (so user sees what it started as)
-    if (state.activeRawPeaks) {
-      const raw = state.activeRawPeaks;
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
-      const bw = w / raw.length;
-      for (let i = 0; i < raw.length; i++) {
-        const bh = Math.max(2, raw[i] * (h * 0.40));
-        ctx.fillRect(i * bw, midY - bh, Math.max(1, bw - 1), bh * 2);
+    // 1. REAL TARGET INSTRUMENT SILHOUETTE (White waveform behind your fart so you can drag fart into its shape!)
+    const tx0 = (p.trimStart || 0) * w;
+    const tx1 = (p.trimEnd != null ? p.trimEnd : 1) * w;
+    const spanW = Math.max(18, tx1 - tx0);
+
+    if (state.showTemplate) {
+      const tgtPeaks = engine.getTargetInstrumentPeaks(inst.role, 110);
+      const tbw = spanW / tgtPeaks.length;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      for (let i = 0; i < tgtPeaks.length; i++) {
+        const bh = Math.max(2, tgtPeaks[i] * (h * 0.41));
+        ctx.fillRect(tx0 + i * tbw, midY - bh, Math.max(1.2, tbw - 1), bh * 2);
       }
     }
 
-    // 2. Dynamically molded waveform inside trim window
-    const tx0 = (p.trimStart || 0) * w;
-    const tx1 = (p.trimEnd != null ? p.trimEnd : 1) * w;
+    // 2. Dynamically molded YOUR FART waveform inside trim window
     const molded = state.activeRawBuffer
       ? engine.computeMoldedPreviewPeaks(state.activeRawBuffer, p, 120)
       : null;
 
     if (molded) {
-      const spanW = Math.max(12, tx1 - tx0);
       const bw = spanW / molded.length;
       ctx.fillStyle = role.color;
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = 0.88;
       for (let i = 0; i < molded.length; i++) {
-        const bh = Math.max(2, molded[i] * (h * 0.43));
-        ctx.fillRect(tx0 + i * bw, midY - bh, Math.max(1.5, bw - 1.2), bh * 2);
+        const bh = Math.max(2, molded[i] * (h * 0.41));
+        ctx.fillRect(tx0 + i * bw, midY - bh, Math.max(1.5, bw - 1.1), bh * 2);
       }
       ctx.globalAlpha = 1;
     }
 
-    // 2b. 2D TARGET DYNAMIC TEMPLATE OVERLAY (shows exact envelope silhouette & zones to match!)
+    // 2b. Clear top legend so user immediately knows what every color means
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillRect(8, 6, 404, 22);
+    ctx.font = '700 10.5px Plus Jakarta Sans, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText(`⬜ Real ${role.label} Shape`, 16, 20);
+    ctx.fillStyle = role.color;
+    ctx.fillText(`■ Your Fart Wave`, 148, 20);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillText(`● Drag Dots to Mold`, 262, 20);
+
+    // 2c. Dashed target outline curve
     if (state.showTemplate && role.targetCurve) {
       const tCur = state.moldMode === 'envelope' ? role.targetCurve : role.targetPitch;
       ctx.save();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
       ctx.lineWidth = 2;
       ctx.setLineDash([7, 5]);
       ctx.beginPath();
       tCur.forEach((v, i) => {
-        const nx = tx0 + (i / (tCur.length - 1)) * Math.max(12, tx1 - tx0);
+        const nx = tx0 + (i / (tCur.length - 1)) * spanW;
         const ny = state.moldMode === 'envelope'
-          ? h - 22 - clamp01(v) * (h - 46)
-          : midY - Math.max(-1, Math.min(1, v)) * (h * 0.38);
+          ? h - 22 - clamp01(v) * (h - 54)
+          : midY - Math.max(-1, Math.min(1, v)) * (h * 0.36);
         if (i === 0) ctx.moveTo(nx, ny); else ctx.lineTo(nx, ny);
       });
       ctx.stroke();
-      if (state.moldMode === 'envelope') {
-        ctx.lineTo(tx1, h - 22);
-        ctx.lineTo(tx0, h - 22);
-        ctx.closePath();
-        ctx.fill();
-      }
       ctx.setLineDash([]);
-
-      // Zone labels (SNAP / THUMP / OSCILLATIONS / TAIL)
-      if (Array.isArray(role.zones)) {
-        ctx.fillStyle = 'rgba(255,255,255,0.68)';
-        ctx.font = '800 10px Plus Jakarta Sans, sans-serif';
-        ctx.textAlign = 'center';
-        role.zones.forEach((z) => {
-          const zx = tx0 + z.pos * Math.max(24, tx1 - tx0);
-          ctx.fillText(z.label, zx, 20);
-        });
-      }
       ctx.restore();
+    }
+
+    // Live playhead during Morph Demo
+    if (state.morphPlayhead >= 0) {
+      const px = tx0 + state.morphPlayhead * spanW;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(px, 28); ctx.lineTo(px, h - 18); ctx.stroke();
     }
 
     // Shade trimmed-out regions
@@ -741,7 +776,7 @@
       if (!drag) return;
       drag = null;
       persist();
-      await engine.playInstrument(getInst(state.activeInstId), { rawBuffer: state.activeRawBuffer || undefined });
+      await engine.playInstrument(getInst(state.activeInstId), { solo: true, rawBuffer: state.activeRawBuffer || undefined });
     };
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
@@ -820,7 +855,7 @@
       active = false;
       persist();
       renderMoldBank();
-      await engine.playInstrument(getInst(state.activeInstId), { rawBuffer: state.activeRawBuffer || undefined });
+      await engine.playInstrument(getInst(state.activeInstId), { solo: true, rawBuffer: state.activeRawBuffer || undefined });
     };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
@@ -902,6 +937,7 @@
 
     $('btn-send-deck-a').addEventListener('click', () => sendTrackToDeck('A'));
     $('btn-send-deck-b').addEventListener('click', () => sendTrackToDeck('B'));
+    $('btn-add-raw-lane').addEventListener('click', addRawFartToTrack);
 
     // Drag & drop target on matrix
     const matrix = $('seq-matrix');
@@ -913,6 +949,48 @@
       const instId = e.dataTransfer.getData('text/plain');
       if (instId) addLaneToActiveTrack(instId);
     });
+  }
+
+  function renderRawTrackDropdown() {
+    const sel = $('select-raw-track-sample');
+    if (!sel) return;
+    sel.innerHTML = '';
+    state.manifest.forEach((s) => {
+      const opt = document.createElement('option');
+      opt.value = s.filename;
+      opt.textContent = `${s.name} (${s.durationSec.toFixed(2)}s)`;
+      sel.appendChild(opt);
+    });
+  }
+
+  function addRawFartToTrack() {
+    const sel = $('select-raw-track-sample');
+    if (!sel || !sel.value) return;
+    const sample = state.manifest.find((s) => s.filename === sel.value);
+    if (!sample) return;
+    const id = 'raw_' + Date.now();
+    const rawInst = {
+      id,
+      name: `${sample.name} (RAW)`,
+      role: 'bongo',
+      sampleFilename: sample.filename,
+      sampleName: sample.name,
+      params: {
+        trimStart: 0.0, trimEnd: 1.0,
+        pitch: 0, pitchDrop: 0.0,
+        attack: 0.005, decay: Math.min(2.0, Math.max(0.25, sample.durationSec)),
+        filterType: 'allpass', filterFreq: 5000, filterQ: 0.7,
+        wetness: 0.0, drive: 0.0, reverb: 0.05, delay: 0.0,
+        bodyBoost: 0.0, crackle: 0.0, oscillations: 0.5, squeeze: 0.0,
+        envelope: [1, 1, 1, 1, 0.85],
+        pitchCurve: [0, 0, 0, 0, 0],
+      },
+    };
+    state.instruments.push(rawInst);
+    addLaneToActiveTrack(id);
+    renderMoldBank();
+    renderTracksPalette();
+    toast(`Added RAW: ${sample.name}`);
   }
 
   function sendTrackToDeck(which) {
@@ -1136,10 +1214,29 @@
         state.decks[w].tempo = v;
         $(`val-deck-${lw}-tempo`).textContent = `${Math.round(v * 100)}%`;
       });
-      $(`rng-deck-${lw}-wet`).addEventListener('input', (e) => {
-        const v = Number(e.target.value);
-        state.decks[w].wetBoost = v;
-        $(`val-deck-${lw}-wet`).textContent = `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
+      $(`rng-deck-${lw}-filter`).addEventListener('input', (e) => {
+        ensureDeckBuses();
+        const v = Number(e.target.value); // -1 (LPF) .. 0 (OPEN) .. +1 (HPF)
+        state.decks[w].filterPos = v;
+        const f = state.decks[w].bus.filter;
+        if (Math.abs(v) < 0.06) {
+          f.type = 'lowpass';
+          f.frequency.value = 16000;
+          f.Q.value = 0.7;
+          $(`val-deck-${lw}-filter`).textContent = 'OPEN';
+        } else if (v < 0) {
+          f.type = 'lowpass';
+          const hz = Math.round(180 + Math.pow(1 + v, 2.2) * 8500);
+          f.frequency.value = hz;
+          f.Q.value = 2.4;
+          $(`val-deck-${lw}-filter`).textContent = `LP ${hz} Hz`;
+        } else {
+          f.type = 'highpass';
+          const hz = Math.round(120 + Math.pow(v, 2.0) * 3200);
+          f.frequency.value = hz;
+          f.Q.value = 2.2;
+          $(`val-deck-${lw}-filter`).textContent = `HP ${hz} Hz`;
+        }
       });
       ['low', 'mid', 'high'].forEach((band) => {
         $(`rng-deck-${lw}-${band}`).addEventListener('input', (e) => {
@@ -1277,7 +1374,6 @@
           velocity: cell.velocity || 0.95,
           semitoneOffset: cell.semi || 0,
           destNode: d.bus.input,
-          wetBoost: d.wetBoost || 0,
         });
       }
     });
@@ -1567,188 +1663,13 @@
       const now = performance.now();
       if (Math.abs(delta) > 0.045 && now - d.lastChirp > 68) {
         d.lastChirp = now;
-        engine.playScratchChirp(delta * 10, Math.max(0.2, 0.5 + d.wetBoost));
+        engine.playScratchChirp(delta * 10, 0.5);
       }
       drawVinyl(w);
     });
     const end = () => { d.scratching = false; };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
-  }
-
-  /* ================================================================
-     TAB 4: GAME — "DROP THE TOOT"
-  ================================================================ */
-  function bindGameUI() {
-    document.querySelectorAll('.fdj-game-mode').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const m = btn.dataset.gmode;
-        state.gameMode = m;
-        document.querySelectorAll('.fdj-game-mode').forEach((b) => b.classList.toggle('is-active', b === btn));
-        $('game-pane-mold').classList.toggle('hidden', m !== 'mold');
-        $('game-pane-beat').classList.toggle('hidden', m !== 'beat');
-        if (m === 'mold' && !state.mystery) pickNewMystery();
-      });
-    });
-
-    $('btn-game-play-mystery').addEventListener('click', async () => {
-      if (!state.mystery) pickNewMystery();
-      await engine.playInstrument(state.mystery.inst);
-    });
-    $('btn-game-next').addEventListener('click', () => pickNewMystery());
-    $('btn-game-submit').addEventListener('click', checkMysteryGuess);
-
-    $('btn-beat-listen').addEventListener('click', () => playMiniPattern(state.beatSecret));
-    $('btn-beat-mine').addEventListener('click', () => playMiniPattern(state.beatTry));
-    $('btn-beat-check').addEventListener('click', checkBeatMatch);
-    $('btn-beat-new').addEventListener('click', newSecretBeat);
-  }
-
-  function renderGameChoices() {
-    const rWrap = $('game-role-choices');
-    rWrap.innerHTML = '';
-    ['kick', 'snare', 'hihat', 'bongo', 'clap', 'bass', 'lead'].forEach((rid) => {
-      const role = ROLES[rid];
-      const b = document.createElement('button');
-      b.className = 'fdj-choice' + (state.pickRole === rid ? ' is-picked' : '');
-      b.dataset.role = rid;
-      b.textContent = `${role.icon} ${role.label}`;
-      b.addEventListener('click', () => {
-        state.pickRole = rid;
-        rWrap.querySelectorAll('.fdj-choice').forEach((x) => x.classList.toggle('is-picked', x.dataset.role === rid));
-      });
-      rWrap.appendChild(b);
-    });
-
-    const wWrap = $('game-wet-choices');
-    wWrap.innerHTML = '';
-    WET_TIERS.forEach((wt) => {
-      const b = document.createElement('button');
-      b.className = 'fdj-choice' + (state.pickWet === wt.idx ? ' is-picked' : '');
-      b.dataset.wet = String(wt.idx);
-      b.textContent = wt.label;
-      b.addEventListener('click', () => {
-        state.pickWet = wt.idx;
-        wWrap.querySelectorAll('.fdj-choice').forEach((x) => x.classList.toggle('is-picked', Number(x.dataset.wet) === wt.idx));
-      });
-      wWrap.appendChild(b);
-    });
-  }
-
-  function pickNewMystery() {
-    const roleIds = ['kick', 'snare', 'hihat', 'bongo', 'clap', 'bass', 'lead'];
-    const rid = roleIds[Math.floor(Math.random() * roleIds.length)];
-    const wetVals = [0.12, 0.36, 0.62, 0.90];
-    const wIdx = Math.floor(Math.random() * wetVals.length);
-    const sample = state.manifest.length
-      ? state.manifest[Math.floor(Math.random() * state.manifest.length)]
-      : { filename: DEFAULT_INSTRUMENTS[0].sampleFilename, name: DEFAULT_INSTRUMENTS[0].sampleName };
-    const inst = {
-      id: 'mystery',
-      name: 'Mystery Toot',
-      role: rid,
-      sampleFilename: sample.filename,
-      params: Object.assign(clone(ROLES[rid].defaults), { wetness: wetVals[wIdx] }),
-    };
-    state.mystery = { inst, role: rid, wetIdx: wIdx };
-    state.pickRole = null;
-    state.pickWet = null;
-    $('game-feedback').textContent = 'Press Play Mystery Sound, then pick both answers!';
-    renderGameChoices();
-  }
-
-  function checkMysteryGuess() {
-    if (!state.mystery) return;
-    if (!state.pickRole || state.pickWet == null) {
-      $('game-feedback').textContent = 'Pick BOTH an instrument role and a wetness level!';
-      return;
-    }
-    const roleOk = state.pickRole === state.mystery.role;
-    const wetOk = state.pickWet === state.mystery.wetIdx;
-    const pts = (roleOk ? 10 : 0) + (wetOk ? 10 : 0) + (roleOk && wetOk ? 5 : 0);
-    state.gameScore += pts;
-    state.gameStreak = (roleOk && wetOk) ? state.gameStreak + 1 : 0;
-    $('game-score').textContent = state.gameScore;
-    $('game-streak').textContent = state.gameStreak;
-    $('game-feedback').textContent =
-      `${roleOk && wetOk ? 'PERFECT!' : roleOk || wetOk ? 'Half right!' : 'Oof, fooled ya!'} ` +
-      `It was ${ROLES[state.mystery.role].label} • ${WET_TIERS[state.mystery.wetIdx].label} (+${pts} pts)`;
-  }
-
-  function newSecretBeat() {
-    const kick = [1, 0, 0, 0, 0, 0, 0, 0].map((v, i) => (i === 0 ? 1 : Math.random() < 0.36 ? 1 : 0));
-    const snare = [0, 0, 1, 0, 0, 0, 1, 0].map(() => (Math.random() < 0.38 ? 1 : 0));
-    if (!snare.some(Boolean)) snare[2] = 1;
-    state.beatSecret = { kick, snare };
-    state.beatTry = { kick: Array(8).fill(0), snare: Array(8).fill(0) };
-    renderBeatMiniGrid();
-    $('game-beat-feedback').textContent = 'Listen to the new secret groove!';
-  }
-
-  function renderBeatMiniGrid() {
-    const grid = $('game-beat-grid');
-    grid.innerHTML = '';
-    [
-      { key: 'kick', label: '🥁 Kick', cls: '' },
-      { key: 'snare', label: '💥 Snare', cls: 'is-snare' },
-    ].forEach((r) => {
-      const row = document.createElement('div');
-      row.className = 'fdj-beat-mini-row';
-      const lbl = document.createElement('div');
-      lbl.style.fontWeight = '800';
-      lbl.style.fontSize = '0.82rem';
-      lbl.textContent = r.label;
-      row.appendChild(lbl);
-      for (let i = 0; i < 8; i++) {
-        const pad = document.createElement('button');
-        pad.className = 'fdj-beat-mini-pad ' + r.cls + (state.beatTry[r.key][i] ? ' is-on' : '');
-        pad.dataset.row = r.key;
-        pad.dataset.idx = String(i);
-        pad.addEventListener('click', () => {
-          state.beatTry[r.key][i] = state.beatTry[r.key][i] ? 0 : 1;
-          pad.classList.toggle('is-on', !!state.beatTry[r.key][i]);
-          const inst = state.instruments.find((x) => x.role === r.key) || state.instruments[0];
-          if (state.beatTry[r.key][i]) engine.playInstrument(inst);
-        });
-        row.appendChild(pad);
-      }
-      grid.appendChild(row);
-    });
-  }
-
-  function playMiniPattern(pat) {
-    const kickInst = state.instruments.find((i) => i.role === 'kick') || state.instruments[0];
-    const snareInst = state.instruments.find((i) => i.role === 'snare') || state.instruments[1];
-    for (let i = 0; i < 8; i++) {
-      setTimeout(() => {
-        if (pat.kick[i]) engine.playInstrument(kickInst);
-        if (pat.snare[i]) engine.playInstrument(snareInst);
-      }, i * 240);
-    }
-  }
-
-  function checkBeatMatch() {
-    let right = 0;
-    const total = 16;
-    document.querySelectorAll('.fdj-beat-mini-pad').forEach((pad) => {
-      const r = pad.dataset.row;
-      const i = Number(pad.dataset.idx);
-      const ok = state.beatTry[r][i] === state.beatSecret[r][i];
-      if (ok) right++;
-      pad.classList.toggle('is-miss', !ok);
-    });
-    const pct = Math.round((right / total) * 100);
-    if (pct === 100) {
-      state.gameScore += 30;
-      state.gameStreak += 1;
-      $('game-score').textContent = state.gameScore;
-      $('game-streak').textContent = state.gameStreak;
-      $('game-beat-feedback').textContent = '100% NAILED IT! (+30 pts)';
-    } else {
-      state.gameStreak = 0;
-      $('game-streak').textContent = state.gameStreak;
-      $('game-beat-feedback').textContent = `${pct}% match — dashed red pads need flipping!`;
-    }
   }
 
   /* ================================================================

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/fartdj.css?v=3" />
+  <link rel="stylesheet" href="./css/fartdj.css?v=4" />
 </head>
 <body>
   <div class="fdj-shell">
@@ -30,9 +30,6 @@
         </button>
         <button class="fdj-tab" data-tab="dj" role="tab" aria-selected="false">
           <span class="fdj-tab-ico">💿</span><span>DJ Booth</span>
-        </button>
-        <button class="fdj-tab" data-tab="game" role="tab" aria-selected="false">
-          <span class="fdj-tab-ico">🎯</span><span>Game</span>
         </button>
       </nav>
 
@@ -84,6 +81,7 @@
           <!-- Playable Pitch Keyboard / Drum Trigger Strip -->
           <div class="fdj-audition-row">
             <button id="btn-audition-raw" class="fdj-btn fdj-btn-ghost">🔊 Raw Fart</button>
+            <button id="btn-audition-target" class="fdj-btn fdj-btn-info">🎯 Real Target</button>
             <div class="fdj-mini-keys" id="mold-mini-keys" aria-label="Pitch test pads"></div>
           </div>
 
@@ -239,8 +237,13 @@
           </div>
         </div>
 
-        <!-- Draggable Instrument Tray -->
+        <!-- Draggable Instrument Tray + Add Raw Fart -->
         <div id="tracks-palette" class="fdj-inst-palette"></div>
+        <div class="fdj-raw-add-row">
+          <span class="fdj-muted fdj-small">Or add an untouched raw fart sample:</span>
+          <select id="select-raw-track-sample" class="fdj-select fdj-select-sm"></select>
+          <button id="btn-add-raw-lane" class="fdj-btn fdj-btn-ghost">+ Add Raw Fart</button>
+        </div>
 
         <!-- Matrix Grid -->
         <div class="fdj-matrix-scroll">
@@ -277,8 +280,8 @@
               <input id="rng-deck-a-tempo" type="range" min="0.65" max="1.45" step="0.01" value="1.0" />
             </label>
             <label class="fdj-slider-row">
-              <span>Wetness Boost <b id="val-deck-a-wet">+0%</b></span>
-              <input id="rng-deck-a-wet" type="range" min="-0.3" max="0.6" step="0.02" value="0" />
+              <span>DJ Filter <b id="val-deck-a-filter">OPEN</b></span>
+              <input id="rng-deck-a-filter" type="range" min="-1" max="1" step="0.02" value="0" />
             </label>
             <div class="fdj-eq-row">
               <label>LOW <input id="rng-deck-a-low" type="range" min="-14" max="10" step="1" value="0" /></label>
@@ -346,8 +349,8 @@
               <input id="rng-deck-b-tempo" type="range" min="0.65" max="1.45" step="0.01" value="1.0" />
             </label>
             <label class="fdj-slider-row">
-              <span>Wetness Boost <b id="val-deck-b-wet">+0%</b></span>
-              <input id="rng-deck-b-wet" type="range" min="-0.3" max="0.6" step="0.02" value="0" />
+              <span>DJ Filter <b id="val-deck-b-filter">OPEN</b></span>
+              <input id="rng-deck-b-filter" type="range" min="-1" max="1" step="0.02" value="0" />
             </label>
             <div class="fdj-eq-row">
               <label>LOW <input id="rng-deck-b-low" type="range" min="-14" max="10" step="1" value="0" /></label>
@@ -358,70 +361,10 @@
         </section>
       </div>
     </main>
-
-    <!-- ================================================================
-         TAB 4: GAME MODE — "DROP THE TOOT"
-    ================================================================ -->
-    <main id="panel-game" class="fdj-panel" role="tabpanel">
-      <div class="fdj-game-wrap">
-        <section class="fdj-card fdj-game-card">
-          <div class="fdj-card-head">
-            <div>
-              <div class="fdj-eyebrow">Party Game • Ear &amp; Beat Challenge</div>
-              <h2>Drop The Toot</h2>
-            </div>
-            <div class="fdj-score-pills">
-              <span class="fdj-pill">Score: <b id="game-score">0</b></span>
-              <span class="fdj-pill">Streak: <b id="game-streak">0</b></span>
-            </div>
-          </div>
-
-          <div class="fdj-pill-group" style="margin-bottom:14px;">
-            <button class="fdj-game-mode is-active" data-gmode="mold">1. Name That Mold</button>
-            <button class="fdj-game-mode" data-gmode="beat">2. Copy The Beat</button>
-          </div>
-
-          <!-- Game 1: Name That Mold -->
-          <div id="game-pane-mold">
-            <p class="fdj-muted">Listen to a mystery molded fart sound. Can you identify the <b>instrument role</b> AND how <b>wet</b> it is?</p>
-            <div class="fdj-game-play-row">
-              <button id="btn-game-play-mystery" class="fdj-btn fdj-btn-primary fdj-btn-lg">▶ Play Mystery Sound</button>
-              <button id="btn-game-next" class="fdj-btn fdj-btn-ghost">Skip / Next</button>
-            </div>
-
-            <div class="fdj-game-q">
-              <h4>A. Which Instrument Is It?</h4>
-              <div id="game-role-choices" class="fdj-choice-grid"></div>
-            </div>
-            <div class="fdj-game-q">
-              <h4>B. How Wet Is It?</h4>
-              <div id="game-wet-choices" class="fdj-choice-grid"></div>
-            </div>
-            <div class="fdj-game-actions">
-              <button id="btn-game-submit" class="fdj-btn fdj-btn-gold fdj-btn-lg">Lock In Guess</button>
-              <div id="game-feedback" class="fdj-game-feedback"></div>
-            </div>
-          </div>
-
-          <!-- Game 2: Copy The Beat -->
-          <div id="game-pane-beat" class="hidden">
-            <p class="fdj-muted">We play a secret 8-beat fart groove. Tap the pads below to match the Kick &amp; Snare pattern, then check your score!</p>
-            <div class="fdj-game-play-row">
-              <button id="btn-beat-listen" class="fdj-btn fdj-btn-primary fdj-btn-lg">▶ Hear Secret Groove</button>
-              <button id="btn-beat-mine" class="fdj-btn fdj-btn-info">▶ Play My Try</button>
-              <button id="btn-beat-check" class="fdj-btn fdj-btn-gold">Check Match</button>
-              <button id="btn-beat-new" class="fdj-btn fdj-btn-ghost">New Groove</button>
-            </div>
-            <div id="game-beat-grid" class="fdj-beat-mini-grid"></div>
-            <div id="game-beat-feedback" class="fdj-game-feedback"></div>
-          </div>
-        </section>
-      </div>
-    </main>
   </div>
 
-  <script src="./js/fartSynth.js?v=3"></script>
-  <script src="./js/presets.js?v=3"></script>
-  <script src="./js/app.js?v=3"></script>
+  <script src="./js/fartSynth.js?v=4"></script>
+  <script src="./js/presets.js?v=4"></script>
+  <script src="./js/app.js?v=4"></script>
 </body>
 </html>
