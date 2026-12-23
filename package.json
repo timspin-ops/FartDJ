@@ -1,0 +1,19 @@
+{
+  "name": "fart-dj",
+  "version": "1.0.0",
+  "description": "FartDJ — Mold farts into instruments, build beat matrices, spin dual turntables, record and share mixes.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "sync:ios": "node scripts/sync_ios.mjs && npx cap sync ios"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/timspin-ops/FartDJ.git"
+  },
+  "dependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3"
+  }
+}
