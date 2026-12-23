@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/fartdj.css?v=4" />
+  <link rel="stylesheet" href="./css/fartdj.css?v=5" />
 </head>
 <body>
   <div class="fdj-shell">
@@ -69,7 +69,8 @@
             <canvas id="canvas-mold" width="760" height="260"></canvas>
             <div class="fdj-morph-bar">
               <button id="btn-morph-demo" class="fdj-btn fdj-btn-secondary">🎬 Morph Demo (Raw → Instrument)</button>
-              <button id="btn-squeeze-tight" class="fdj-btn fdj-btn-ghost" title="Squeeze fart tighter like a drum punch">⇔ Squeeze</button>
+              <button id="btn-stretch-pull" class="fdj-btn fdj-btn-ghost" title="Pull/stretch fart longer & deeper">↔ Stretch / Pull</button>
+              <button id="btn-squeeze-tight" class="fdj-btn fdj-btn-ghost" title="Squeeze/compress fart tighter like a drum punch">⇔ Squeeze</button>
               <button id="btn-keep-osc" class="fdj-btn fdj-btn-ghost" title="Preserve/boost the fart's natural flap oscillations">〰 Keep Oscillations</button>
               <button id="btn-autofit-tpl" class="fdj-btn fdj-btn-info" title="Snap mold curves to target 2D dynamic template">✦ Auto-Fit</button>
             </div>
@@ -152,6 +153,10 @@
               <label class="fdj-slider-row">
                 <span>Length / Decay <b id="val-decay">0.30 s</b></span>
                 <input id="rng-decay" type="range" min="0.06" max="2.0" step="0.01" value="0.30" />
+              </label>
+              <label class="fdj-slider-row">
+                <span>Stretch / Pull <b id="val-stretch">100%</b></span>
+                <input id="rng-stretch" type="range" min="0.5" max="2.1" step="0.02" value="1.0" />
               </label>
               <label class="fdj-slider-row">
                 <span>Squeeze / Tightness <b id="val-squeeze">65%</b></span>
@@ -363,8 +368,8 @@
     </main>
   </div>
 
-  <script src="./js/fartSynth.js?v=4"></script>
-  <script src="./js/presets.js?v=4"></script>
-  <script src="./js/app.js?v=4"></script>
+  <script src="./js/fartSynth.js?v=5"></script>
+  <script src="./js/presets.js?v=5"></script>
+  <script src="./js/app.js?v=5"></script>
 </body>
 </html>

@@ -29,13 +29,13 @@
       targetPitch: [1.0, 0.15, -0.45, -0.8, -0.9],
       defaults: {
         trimStart: 0.0, trimEnd: 0.46,
-        pitch: -12, pitchDrop: 0.85,
+        pitch: -7, pitchDrop: 0.55,
         attack: 0.002, decay: 0.28,
-        filterType: 'lowpass', filterFreq: 260, filterQ: 2.8,
-        wetness: 0.22, drive: 0.36, reverb: 0.08, delay: 0.0,
-        bodyBoost: 0.32, crackle: 0.04, oscillations: 0.18, squeeze: 0.65,
+        filterType: 'lowpass', filterFreq: 340, filterQ: 0.9,
+        wetness: 0.22, drive: 0.30, reverb: 0.08, delay: 0.0,
+        bodyBoost: 0.22, crackle: 0.02, oscillations: 0.28, squeeze: 0.55, stretch: 1.0,
         envelope: [1.0, 0.56, 0.22, 0.06, 0.0],
-        pitchCurve: [1.0, 0.15, -0.45, -0.8, -0.9],
+        pitchCurve: [0.85, 0.15, -0.35, -0.65, -0.75],
       },
     },
     snare: {
@@ -54,13 +54,13 @@
       targetPitch: [0.65, 0.15, -0.1, -0.25, -0.35],
       defaults: {
         trimStart: 0.0, trimEnd: 0.42,
-        pitch: 3, pitchDrop: 0.45,
+        pitch: 1, pitchDrop: 0.3,
         attack: 0.002, decay: 0.22,
-        filterType: 'bandpass', filterFreq: 1450, filterQ: 1.4,
-        wetness: 0.42, drive: 0.42, reverb: 0.20, delay: 0.0,
-        bodyBoost: 0.14, crackle: 0.34, oscillations: 0.55, squeeze: 0.5,
+        filterType: 'bandpass', filterFreq: 1350, filterQ: 0.75,
+        wetness: 0.36, drive: 0.34, reverb: 0.16, delay: 0.0,
+        bodyBoost: 0.08, crackle: 0.22, oscillations: 0.55, squeeze: 0.45, stretch: 1.0,
         envelope: [1.0, 0.62, 0.30, 0.10, 0.0],
-        pitchCurve: [0.65, 0.15, -0.1, -0.25, -0.35],
+        pitchCurve: [0.5, 0.12, -0.08, -0.2, -0.28],
       },
     },
     hihat: {
@@ -79,13 +79,13 @@
       targetPitch: [0.5, 0.25, 0.1, 0.0, 0.0],
       defaults: {
         trimStart: 0.04, trimEnd: 0.28,
-        pitch: 16, pitchDrop: 0.1,
-        attack: 0.001, decay: 0.095,
-        filterType: 'highpass', filterFreq: 2700, filterQ: 2.0,
-        wetness: 0.16, drive: 0.22, reverb: 0.08, delay: 0.04,
-        bodyBoost: 0.0, crackle: 0.42, oscillations: 0.35, squeeze: 0.82,
+        pitch: 10, pitchDrop: 0.05,
+        attack: 0.001, decay: 0.10,
+        filterType: 'highpass', filterFreq: 2100, filterQ: 0.85,
+        wetness: 0.12, drive: 0.18, reverb: 0.06, delay: 0.03,
+        bodyBoost: 0.0, crackle: 0.26, oscillations: 0.35, squeeze: 0.72, stretch: 0.85,
         envelope: [1.0, 0.30, 0.06, 0.01, 0.0],
-        pitchCurve: [0.5, 0.25, 0.1, 0.0, 0.0],
+        pitchCurve: [0.3, 0.15, 0.05, 0.0, 0.0],
       },
     },
     bongo: {
@@ -104,13 +104,13 @@
       targetPitch: [-0.35, 0.45, 0.25, 0.05, 0.0],
       defaults: {
         trimStart: 0.0, trimEnd: 0.40,
-        pitch: 6, pitchDrop: 0.55,
+        pitch: 3, pitchDrop: 0.32,
         attack: 0.003, decay: 0.20,
-        filterType: 'bandpass', filterFreq: 680, filterQ: 4.2,
-        wetness: 0.48, drive: 0.16, reverb: 0.18, delay: 0.08,
-        bodyBoost: 0.18, crackle: 0.08, oscillations: 0.65, squeeze: 0.45,
+        filterType: 'bandpass', filterFreq: 680, filterQ: 1.15,
+        wetness: 0.40, drive: 0.16, reverb: 0.16, delay: 0.06,
+        bodyBoost: 0.10, crackle: 0.04, oscillations: 0.62, squeeze: 0.42, stretch: 1.0,
         envelope: [0.95, 0.78, 0.42, 0.14, 0.0],
-        pitchCurve: [-0.35, 0.45, 0.25, 0.05, 0.0],
+        pitchCurve: [-0.25, 0.35, 0.2, 0.05, 0.0],
       },
     },
     clap: {
@@ -129,13 +129,13 @@
       targetPitch: [0.25, 0.0, 0.2, -0.1, -0.2],
       defaults: {
         trimStart: 0.02, trimEnd: 0.46,
-        pitch: 4, pitchDrop: 0.25,
+        pitch: 2, pitchDrop: 0.18,
         attack: 0.002, decay: 0.25,
-        filterType: 'bandpass', filterFreq: 1850, filterQ: 1.6,
-        wetness: 0.52, drive: 0.34, reverb: 0.28, delay: 0.08,
-        bodyBoost: 0.06, crackle: 0.32, oscillations: 0.72, squeeze: 0.48,
+        filterType: 'bandpass', filterFreq: 1650, filterQ: 0.85,
+        wetness: 0.42, drive: 0.28, reverb: 0.22, delay: 0.06,
+        bodyBoost: 0.04, crackle: 0.20, oscillations: 0.68, squeeze: 0.44, stretch: 1.0,
         envelope: [1.0, 0.18, 0.94, 0.25, 0.03],
-        pitchCurve: [0.25, 0.0, 0.2, -0.1, -0.2],
+        pitchCurve: [0.2, 0.0, 0.15, -0.08, -0.15],
       },
     },
     bass: {
@@ -154,13 +154,13 @@
       targetPitch: [0.2, 0.0, -0.05, 0.08, -0.12],
       defaults: {
         trimStart: 0.0, trimEnd: 0.88,
-        pitch: -13, pitchDrop: 0.35,
+        pitch: -9, pitchDrop: 0.22,
         attack: 0.012, decay: 0.58,
-        filterType: 'lowpass', filterFreq: 420, filterQ: 4.5,
-        wetness: 0.52, drive: 0.46, reverb: 0.12, delay: 0.04,
-        bodyBoost: 0.34, crackle: 0.04, oscillations: 0.88, squeeze: 0.2,
+        filterType: 'lowpass', filterFreq: 480, filterQ: 1.15,
+        wetness: 0.44, drive: 0.38, reverb: 0.10, delay: 0.03,
+        bodyBoost: 0.22, crackle: 0.02, oscillations: 0.82, squeeze: 0.18, stretch: 1.25,
         envelope: [0.92, 0.95, 0.86, 0.56, 0.08],
-        pitchCurve: [0.2, 0.0, -0.05, 0.08, -0.12],
+        pitchCurve: [0.15, 0.0, -0.05, 0.06, -0.1],
       },
     },
     lead: {
@@ -179,13 +179,13 @@
       targetPitch: [-0.15, 0.22, 0.35, 0.12, -0.08],
       defaults: {
         trimStart: 0.04, trimEnd: 0.90,
-        pitch: 7, pitchDrop: 0.45,
+        pitch: 4, pitchDrop: 0.25,
         attack: 0.016, decay: 0.54,
-        filterType: 'bandpass', filterFreq: 980, filterQ: 3.4,
-        wetness: 0.36, drive: 0.35, reverb: 0.26, delay: 0.20,
-        bodyBoost: 0.08, crackle: 0.12, oscillations: 0.78, squeeze: 0.18,
+        filterType: 'lowpass', filterFreq: 1650, filterQ: 1.05,
+        wetness: 0.30, drive: 0.28, reverb: 0.22, delay: 0.16,
+        bodyBoost: 0.04, crackle: 0.06, oscillations: 0.72, squeeze: 0.15, stretch: 1.15,
         envelope: [0.78, 1.0, 0.88, 0.54, 0.08],
-        pitchCurve: [-0.15, 0.22, 0.35, 0.12, -0.08],
+        pitchCurve: [-0.1, 0.16, 0.24, 0.08, -0.05],
       },
     },
     riser: {
@@ -204,13 +204,13 @@
       targetPitch: [-0.85, -0.35, 0.18, 0.72, 1.0],
       defaults: {
         trimStart: 0.0, trimEnd: 1.0,
-        pitch: 0, pitchDrop: 0.92,
-        attack: 0.14, decay: 1.05,
-        filterType: 'bandpass', filterFreq: 1200, filterQ: 3.0,
-        wetness: 0.65, drive: 0.30, reverb: 0.36, delay: 0.24,
-        bodyBoost: 0.10, crackle: 0.22, oscillations: 0.82, squeeze: 0.1,
+        pitch: -2, pitchDrop: 0.65,
+        attack: 0.12, decay: 1.05,
+        filterType: 'lowpass', filterFreq: 1900, filterQ: 1.1,
+        wetness: 0.50, drive: 0.26, reverb: 0.30, delay: 0.18,
+        bodyBoost: 0.06, crackle: 0.12, oscillations: 0.75, squeeze: 0.10, stretch: 1.35,
         envelope: [0.14, 0.42, 0.74, 1.0, 0.18],
-        pitchCurve: [-0.85, -0.35, 0.18, 0.72, 1.0],
+        pitchCurve: [-0.65, -0.25, 0.15, 0.55, 0.85],
       },
     },
   };
@@ -664,17 +664,19 @@
       const effectiveWet = clamp((p.wetness || 0) + (opts.wetBoost || 0), 0, 1);
       const oscKeep = clamp(p.oscillations != null ? p.oscillations : 0.5, 0, 1);
       const squeeze = clamp(p.squeeze || 0, 0, 1);
+      const stretch = clamp(p.stretch != null ? p.stretch : 1.0, 0.45, 2.2);
 
       const semiOffset = (opts.semitoneOffset || 0) + (p.pitch || 0);
-      const playbackBase = clamp(Math.pow(2, semiOffset / 12), 0.22, 4.0);
+      // Stretch/Pull gently slows/speeds the actual fart playback so it stays organic & non-quacky!
+      const playbackBase = clamp(Math.pow(2, semiOffset / 12) / Math.pow(stretch, 0.55), 0.25, 3.2);
 
       const durTotal = rawBuf.duration;
       const sliceStart = clamp(p.trimStart || 0, 0, 0.90) * durTotal;
       const sliceEnd = clamp(p.trimEnd != null ? p.trimEnd : 1, 0.10, 1.0) * durTotal;
       const sliceDur = Math.max(0.05, sliceEnd - sliceStart);
-      // Squeeze tightens duration aggressively so it sounds punchy like a real drum
-      const baseDecay = clamp(p.decay || 0.28, 0.05, 2.2);
-      const targetDur = Math.max(0.055, baseDecay * (1 - squeeze * 0.42));
+      // Squeeze tightens duration aggressively; Stretch/Pull extends it for juicy rips
+      const baseDecay = clamp(p.decay || 0.28, 0.05, 2.4);
+      const targetDur = Math.max(0.055, baseDecay * stretch * (1 - squeeze * 0.42));
 
       const nodesToDisconnect = [];
       const reg = (n) => { nodesToDisconnect.push(n); return n; };
@@ -698,21 +700,21 @@
       const src = reg(ctx.createBufferSource());
       src.buffer = rawBuf;
 
-      // Dramatic pitch curve bend (±24 st scaled by pitchDrop)
+      // Controlled pitch curve bend (±8 st max — preserves real fart character, NEVER duck-quacky!)
       const pCurve = Array.isArray(p.pitchCurve) && p.pitchCurve.length >= 2 ? p.pitchCurve : [0, 0];
-      const depthSemi = clamp(p.pitchDrop != null ? p.pitchDrop : 0.4, 0, 1) * 18;
-      src.playbackRate.setValueAtTime(clamp(playbackBase * Math.pow(2, (pCurve[0] * depthSemi) / 12), 0.2, 4.5), t0);
+      const depthSemi = clamp(p.pitchDrop != null ? p.pitchDrop : 0.28, 0, 1) * 8;
+      src.playbackRate.setValueAtTime(clamp(playbackBase * Math.pow(2, (pCurve[0] * depthSemi) / 12), 0.22, 3.6), t0);
       for (let i = 1; i <= 6; i++) {
         const nt = i / 6;
         const cv = clamp(interpolateCurve(pCurve, nt), -1, 1);
-        src.playbackRate.linearRampToValueAtTime(clamp(playbackBase * Math.pow(2, (cv * depthSemi) / 12), 0.2, 4.5), t0 + nt * targetDur);
+        src.playbackRate.linearRampToValueAtTime(clamp(playbackBase * Math.pow(2, (cv * depthSemi) / 12), 0.22, 3.6), t0 + nt * targetDur);
       }
 
-      // Tone filter
+      // Tone filter (capped Q so we NEVER create a sharp duck/wah resonance!)
       const mainFilter = reg(ctx.createBiquadFilter());
       mainFilter.type = p.filterType || 'lowpass';
-      mainFilter.frequency.setValueAtTime(clamp(p.filterFreq || 800, 80, 9000), t0);
-      mainFilter.Q.setValueAtTime(clamp(p.filterQ || 1.4, 0.5, 10), t0);
+      mainFilter.frequency.setValueAtTime(clamp(p.filterFreq || 900, 80, 9000), t0);
+      mainFilter.Q.setValueAtTime(clamp(p.filterQ || 0.9, 0.5, 1.65), t0);
 
       // Drive / saturator
       const shaper = reg(ctx.createWaveShaper());
@@ -740,28 +742,34 @@
       shaper.connect(oscGate);
       oscGate.connect(voiceOut);
 
-      // 3. Acoustic Wetness squelch path (modulated bandpass of the ACTUAL fart!)
+      // Parallel REAL FART body anchor (keeps raw fartishness alive at ALL settings!)
+      const rawAnchor = reg(ctx.createGain());
+      rawAnchor.gain.value = 0.34;
+      src.connect(rawAnchor);
+      rawAnchor.connect(voiceOut);
+
+      // 3. Acoustic Wetness (NON-QUACKY low-mid squelch + soft bubble flutter, NOT a sharp wah bandpass!)
       let wetLfo = null;
       if (effectiveWet > 0.04) {
         const wetFilter = reg(ctx.createBiquadFilter());
-        wetFilter.type = 'bandpass';
-        wetFilter.frequency.setValueAtTime(320 + effectiveWet * 680, t0);
-        wetFilter.Q.setValueAtTime(1.4 + effectiveWet * 6.5, t0);
+        wetFilter.type = 'lowpass';
+        wetFilter.frequency.setValueAtTime(280 + effectiveWet * 380, t0);
+        wetFilter.Q.setValueAtTime(0.85 + effectiveWet * 0.95, t0);
+
+        const wetMod = reg(ctx.createGain());
+        wetMod.gain.setValueAtTime(effectiveWet * 0.52, t0);
 
         wetLfo = reg(ctx.createOscillator());
         wetLfo.type = 'sine';
-        wetLfo.frequency.setValueAtTime(15 + effectiveWet * 30, t0);
+        wetLfo.frequency.setValueAtTime(13 + effectiveWet * 22, t0);
         const wetLfoDepth = reg(ctx.createGain());
-        wetLfoDepth.gain.value = effectiveWet * (180 + effectiveWet * 480);
+        wetLfoDepth.gain.value = effectiveWet * 0.28;
         wetLfo.connect(wetLfoDepth);
-        wetLfoDepth.connect(wetFilter.frequency);
-
-        const wetGain = reg(ctx.createGain());
-        wetGain.gain.value = effectiveWet * 0.68;
+        wetLfoDepth.connect(wetMod.gain);
 
         src.connect(wetFilter);
-        wetFilter.connect(wetGain);
-        wetGain.connect(voiceOut);
+        wetFilter.connect(wetMod);
+        wetMod.connect(voiceOut);
         wetLfo.start(t0);
         wetLfo.stop(t0 + targetDur + 0.05);
       }

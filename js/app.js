@@ -8,8 +8,8 @@
 
   const { ROLES, getWetnessInfo, computeTemplateMatch, interpolateParams, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS, interpolateCurve } = window.FartDJ;
 
-  const STORAGE_KEY_INST = 'fartdj_instruments_v2';
-  const STORAGE_KEY_TRK = 'fartdj_tracks_v2';
+  const STORAGE_KEY_INST = 'fartdj_instruments_v3';
+  const STORAGE_KEY_TRK = 'fartdj_tracks_v3';
 
   const engine = new FartSynthEngine();
 
@@ -143,10 +143,25 @@
   /* ================================================================
      TABS
   ================================================================ */
+  function stopAllPlayback() {
+    if (state.seqPlaying) stopSeq();
+    ['A', 'B'].forEach((w) => {
+      const d = state.decks[w];
+      if (d.playing) {
+        d.playing = false;
+        if (d.timer) { clearTimeout(d.timer); d.timer = null; }
+        const b = $(`btn-deck-${w.toLowerCase()}-play`);
+        if (b) b.textContent = `▶ Play ${w}`;
+      }
+    });
+    state.morphActive = false;
+  }
+
   function bindTabs() {
     document.querySelectorAll('.fdj-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         const t = btn.dataset.tab;
+        if (t !== state.tab) stopAllPlayback();
         state.tab = t;
         document.querySelectorAll('.fdj-tab').forEach((b) => {
           b.classList.toggle('is-active', b.dataset.tab === t);
@@ -303,6 +318,8 @@
     $('val-pitch').textContent = `${p.pitch >= 0 ? '+' : ''}${p.pitch ?? 0} st`;
     $('rng-decay').value = p.decay ?? 0.25;
     $('val-decay').textContent = `${Number(p.decay ?? 0.25).toFixed(2)} s`;
+    $('rng-stretch').value = p.stretch ?? 1.0;
+    $('val-stretch').textContent = `${Math.round((p.stretch ?? 1.0) * 100)}%`;
     $('rng-squeeze').value = p.squeeze ?? 0.3;
     $('val-squeeze').textContent = `${Math.round((p.squeeze ?? 0.3) * 100)}%`;
     $('rng-osc').value = p.oscillations ?? 0.5;
@@ -365,6 +382,19 @@
 
     $('btn-morph-demo').addEventListener('click', runMorphDemo);
 
+    $('btn-stretch-pull').addEventListener('click', async () => {
+      const inst = getInst(state.activeInstId);
+      inst.params.stretch = Math.min(2.1, (inst.params.stretch ?? 1.0) + 0.25);
+      inst.params.squeeze = Math.max(0, (inst.params.squeeze ?? 0.3) - 0.14);
+      inst.params.trimEnd = Math.min(1, (inst.params.trimEnd ?? 0.6) + 0.14);
+      inst.params.decay = Math.min(2.0, (inst.params.decay ?? 0.3) * 1.25);
+      syncMoldSliders();
+      drawMoldCanvas();
+      persist();
+      await engine.playInstrument(inst, { solo: true, rawBuffer: state.activeRawBuffer || undefined });
+      toast(`Stretched! (${Math.round(inst.params.stretch * 100)}%)`);
+    });
+
     $('btn-squeeze-tight').addEventListener('click', async () => {
       const inst = getInst(state.activeInstId);
       inst.params.squeeze = Math.min(1, (inst.params.squeeze ?? 0.3) + 0.22);
@@ -410,6 +440,7 @@
     const sliderMap = [
       ['rng-pitch', 'pitch', 'val-pitch', (v) => `${v >= 0 ? '+' : ''}${Math.round(v)} st`],
       ['rng-decay', 'decay', 'val-decay', (v) => `${Number(v).toFixed(2)} s`],
+      ['rng-stretch', 'stretch', 'val-stretch', (v) => `${Math.round(v * 100)}%`],
       ['rng-squeeze', 'squeeze', 'val-squeeze', (v) => `${Math.round(v * 100)}%`],
       ['rng-osc', 'oscillations', 'val-osc', (v) => `${Math.round(v * 100)}%`],
       ['rng-body', 'bodyBoost', 'val-body', (v) => `${Math.round(v * 100)}%`],
