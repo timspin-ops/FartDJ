@@ -262,14 +262,29 @@ button, input, select { font-family: inherit; }
 }
 #canvas-mold {
   width: 100%;
-  height: 230px;
+  height: 245px;
   display: block;
   touch-action: none;
   cursor: crosshair;
   border-radius: 8px;
 }
+.fdj-morph-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.fdj-morph-bar .fdj-btn {
+  font-size: 0.76rem;
+  padding: 6px 10px;
+}
+.fdj-btn.is-on-toggle {
+  border-color: var(--gold);
+  background: #2D260A;
+  color: var(--gold);
+}
 .fdj-canvas-hint {
-  margin-top: 8px;
+  margin-top: 7px;
   font-size: 0.76rem;
   color: var(--muted);
   text-align: center;

@@ -1,9 +1,13 @@
 /**
- * FartDJ Acoustic Molding & Wetness DSP Engine
- * Turns raw fart recordings into punchy percussion (Kick, Snare, Hi-Hat, Bongo, Clap),
- * Bass, Lead, and FX Riser instruments — with real-time Acoustic Wetness synthesis
- * (bubbly squelch modulation, wet flutter harmonics, and resonant flap sheen),
- * NOT just generic reverb dry/wet.
+ * FartDJ Acoustic Molding & Wetness DSP Engine (v2 — Zero-Dropout Headroom Edition)
+ *
+ * Key fixes in v2:
+ *  - Proper voice cleanup (disconnects all nodes on voice end — zero zombie node buildup)
+ *  - Active voice limiter (MAX_VOICES = 18) + brickwall master soft-limiter so audio NEVER cuts out
+ *  - Headroom-staged voice bus (no 2.6x pre-compressor overload pumping/choking)
+ *  - Real-fart-first molding: raw fart waveform is the audible hero; envelope, pitch bend,
+ *    filter, squeeze, and sphincter oscillation depth make HUGE unmistakable differences.
+ *  - Supports interpolated morph steps (0.0 raw -> 1.0 molded) for audible 5-step animation.
  */
 (function (root) {
   'use strict';
@@ -15,16 +19,23 @@
       short: 'KICK',
       color: '#F97316',
       icon: '🥁',
-      desc: 'Low-end sub thump with tight chest-shaking punch',
+      desc: 'Tight low-end punch with rapid downward pitch slam',
+      zones: [
+        { pos: 0.08, label: 'SNAP' },
+        { pos: 0.30, label: 'THUMP' },
+        { pos: 0.72, label: 'SHORT TAIL' },
+      ],
+      targetCurve: [1.0, 0.56, 0.22, 0.06, 0.0],
+      targetPitch: [1.0, 0.15, -0.45, -0.8, -0.9],
       defaults: {
-        trimStart: 0.0, trimEnd: 0.65,
-        pitch: -10, pitchDrop: 0.65,
-        attack: 0.004, decay: 0.28,
-        filterType: 'lowpass', filterFreq: 320, filterQ: 2.2,
-        wetness: 0.28, drive: 0.35, reverb: 0.12, delay: 0.0,
-        bodyBoost: 0.72, crackle: 0.05,
-        envelope: [1.0, 0.72, 0.42, 0.18, 0.02],
-        pitchCurve: [1.0, 0.25, -0.3, -0.65, -0.8],
+        trimStart: 0.0, trimEnd: 0.46,
+        pitch: -12, pitchDrop: 0.85,
+        attack: 0.002, decay: 0.28,
+        filterType: 'lowpass', filterFreq: 260, filterQ: 2.8,
+        wetness: 0.22, drive: 0.36, reverb: 0.08, delay: 0.0,
+        bodyBoost: 0.32, crackle: 0.04, oscillations: 0.18, squeeze: 0.65,
+        envelope: [1.0, 0.56, 0.22, 0.06, 0.0],
+        pitchCurve: [1.0, 0.15, -0.45, -0.8, -0.9],
       },
     },
     snare: {
@@ -33,16 +44,23 @@
       short: 'SNARE',
       color: '#22C55E',
       icon: '💥',
-      desc: 'Crisp crack + noisy rattle with snappy tail',
+      desc: 'Sharp mid-high crack + snappy fluttering rattle',
+      zones: [
+        { pos: 0.08, label: 'CRACK' },
+        { pos: 0.35, label: 'RATTLE' },
+        { pos: 0.76, label: 'SNAP TAIL' },
+      ],
+      targetCurve: [1.0, 0.62, 0.30, 0.10, 0.0],
+      targetPitch: [0.65, 0.15, -0.1, -0.25, -0.35],
       defaults: {
-        trimStart: 0.0, trimEnd: 0.48,
-        pitch: 2, pitchDrop: 0.35,
+        trimStart: 0.0, trimEnd: 0.42,
+        pitch: 3, pitchDrop: 0.45,
         attack: 0.002, decay: 0.22,
-        filterType: 'bandpass', filterFreq: 1450, filterQ: 1.1,
-        wetness: 0.42, drive: 0.45, reverb: 0.24, delay: 0.0,
-        bodyBoost: 0.35, crackle: 0.68,
-        envelope: [1.0, 0.58, 0.34, 0.14, 0.0],
-        pitchCurve: [0.6, 0.15, -0.1, -0.25, -0.3],
+        filterType: 'bandpass', filterFreq: 1450, filterQ: 1.4,
+        wetness: 0.42, drive: 0.42, reverb: 0.20, delay: 0.0,
+        bodyBoost: 0.14, crackle: 0.34, oscillations: 0.55, squeeze: 0.5,
+        envelope: [1.0, 0.62, 0.30, 0.10, 0.0],
+        pitchCurve: [0.65, 0.15, -0.1, -0.25, -0.35],
       },
     },
     hihat: {
@@ -51,16 +69,23 @@
       short: 'HAT',
       color: '#60A5FA',
       icon: '✨',
-      desc: 'Tight metallic sizzle sculpted from top-end flutter',
+      desc: 'Ultra-tight shimmering sizzle from high-end flutter',
+      zones: [
+        { pos: 0.10, label: 'TICK' },
+        { pos: 0.42, label: 'SIZZLE' },
+        { pos: 0.80, label: 'DRY CUT' },
+      ],
+      targetCurve: [1.0, 0.30, 0.06, 0.01, 0.0],
+      targetPitch: [0.5, 0.25, 0.1, 0.0, 0.0],
       defaults: {
-        trimStart: 0.05, trimEnd: 0.34,
-        pitch: 14, pitchDrop: 0.0,
+        trimStart: 0.04, trimEnd: 0.28,
+        pitch: 16, pitchDrop: 0.1,
         attack: 0.001, decay: 0.095,
-        filterType: 'highpass', filterFreq: 2600, filterQ: 1.8,
-        wetness: 0.2, drive: 0.25, reverb: 0.1, delay: 0.08,
-        bodyBoost: 0.0, crackle: 0.85,
-        envelope: [1.0, 0.42, 0.12, 0.02, 0.0],
-        pitchCurve: [0.4, 0.2, 0.1, 0.0, 0.0],
+        filterType: 'highpass', filterFreq: 2700, filterQ: 2.0,
+        wetness: 0.16, drive: 0.22, reverb: 0.08, delay: 0.04,
+        bodyBoost: 0.0, crackle: 0.42, oscillations: 0.35, squeeze: 0.82,
+        envelope: [1.0, 0.30, 0.06, 0.01, 0.0],
+        pitchCurve: [0.5, 0.25, 0.1, 0.0, 0.0],
       },
     },
     bongo: {
@@ -69,16 +94,23 @@
       short: 'BONGO',
       color: '#FACC15',
       icon: '🪘',
-      desc: 'Bouncy hollow skin pop with playful upward pitch',
+      desc: 'Hollow resonant pop with bouncy upward pitch',
+      zones: [
+        { pos: 0.10, label: 'POP' },
+        { pos: 0.38, label: 'RING' },
+        { pos: 0.78, label: 'BOUNCE' },
+      ],
+      targetCurve: [0.95, 0.78, 0.42, 0.14, 0.0],
+      targetPitch: [-0.35, 0.45, 0.25, 0.05, 0.0],
       defaults: {
-        trimStart: 0.0, trimEnd: 0.42,
-        pitch: 5, pitchDrop: -0.35,
-        attack: 0.003, decay: 0.18,
-        filterType: 'bandpass', filterFreq: 680, filterQ: 3.4,
-        wetness: 0.5, drive: 0.18, reverb: 0.22, delay: 0.12,
-        bodyBoost: 0.48, crackle: 0.15,
-        envelope: [0.95, 0.8, 0.45, 0.16, 0.0],
-        pitchCurve: [-0.25, 0.35, 0.2, 0.05, 0.0],
+        trimStart: 0.0, trimEnd: 0.40,
+        pitch: 6, pitchDrop: 0.55,
+        attack: 0.003, decay: 0.20,
+        filterType: 'bandpass', filterFreq: 680, filterQ: 4.2,
+        wetness: 0.48, drive: 0.16, reverb: 0.18, delay: 0.08,
+        bodyBoost: 0.18, crackle: 0.08, oscillations: 0.65, squeeze: 0.45,
+        envelope: [0.95, 0.78, 0.42, 0.14, 0.0],
+        pitchCurve: [-0.35, 0.45, 0.25, 0.05, 0.0],
       },
     },
     clap: {
@@ -88,15 +120,22 @@
       color: '#FB7185',
       icon: '👏',
       desc: 'Triple-burst cheek slap with airy tile bounce',
+      zones: [
+        { pos: 0.10, label: 'SLAP 1' },
+        { pos: 0.48, label: 'SLAP 2' },
+        { pos: 0.82, label: 'ECHO' },
+      ],
+      targetCurve: [1.0, 0.18, 0.94, 0.25, 0.03],
+      targetPitch: [0.25, 0.0, 0.2, -0.1, -0.2],
       defaults: {
-        trimStart: 0.02, trimEnd: 0.45,
-        pitch: 4, pitchDrop: 0.1,
-        attack: 0.002, decay: 0.24,
-        filterType: 'bandpass', filterFreq: 1850, filterQ: 1.5,
-        wetness: 0.55, drive: 0.38, reverb: 0.36, delay: 0.1,
-        bodyBoost: 0.15, crackle: 0.58,
-        envelope: [1.0, 0.25, 0.92, 0.32, 0.05],
-        pitchCurve: [0.2, 0.0, 0.15, -0.1, -0.2],
+        trimStart: 0.02, trimEnd: 0.46,
+        pitch: 4, pitchDrop: 0.25,
+        attack: 0.002, decay: 0.25,
+        filterType: 'bandpass', filterFreq: 1850, filterQ: 1.6,
+        wetness: 0.52, drive: 0.34, reverb: 0.28, delay: 0.08,
+        bodyBoost: 0.06, crackle: 0.32, oscillations: 0.72, squeeze: 0.48,
+        envelope: [1.0, 0.18, 0.94, 0.25, 0.03],
+        pitchCurve: [0.25, 0.0, 0.2, -0.1, -0.2],
       },
     },
     bass: {
@@ -105,16 +144,23 @@
       short: 'BASS',
       color: '#8B5CF6',
       icon: '🎸',
-      desc: 'Thick sub-harmonic growl that rumbles the floor',
+      desc: 'Sustained low growl with thick sphincter flap oscillations',
+      zones: [
+        { pos: 0.12, label: 'ATTACK' },
+        { pos: 0.46, label: 'OSCILLATIONS' },
+        { pos: 0.84, label: 'RELEASE' },
+      ],
+      targetCurve: [0.92, 0.95, 0.86, 0.56, 0.08],
+      targetPitch: [0.2, 0.0, -0.05, 0.08, -0.12],
       defaults: {
-        trimStart: 0.0, trimEnd: 0.9,
-        pitch: -12, pitchDrop: 0.12,
-        attack: 0.015, decay: 0.55,
-        filterType: 'lowpass', filterFreq: 480, filterQ: 4.0,
-        wetness: 0.48, drive: 0.52, reverb: 0.16, delay: 0.08,
-        bodyBoost: 0.85, crackle: 0.08,
-        envelope: [0.95, 0.92, 0.82, 0.55, 0.08],
-        pitchCurve: [0.15, 0.0, -0.05, 0.08, -0.15],
+        trimStart: 0.0, trimEnd: 0.88,
+        pitch: -13, pitchDrop: 0.35,
+        attack: 0.012, decay: 0.58,
+        filterType: 'lowpass', filterFreq: 420, filterQ: 4.5,
+        wetness: 0.52, drive: 0.46, reverb: 0.12, delay: 0.04,
+        bodyBoost: 0.34, crackle: 0.04, oscillations: 0.88, squeeze: 0.2,
+        envelope: [0.92, 0.95, 0.86, 0.56, 0.08],
+        pitchCurve: [0.2, 0.0, -0.05, 0.08, -0.12],
       },
     },
     lead: {
@@ -123,16 +169,23 @@
       short: 'LEAD',
       color: '#38BDF8',
       icon: '🎺',
-      desc: 'Playable melodic fart horn with vibrant harmonic edge',
+      desc: 'Expressive melodic toot horn with lively vocal vibrato',
+      zones: [
+        { pos: 0.12, label: 'BREATH' },
+        { pos: 0.48, label: 'HOLD TONE' },
+        { pos: 0.84, label: 'FADE' },
+      ],
+      targetCurve: [0.78, 1.0, 0.88, 0.54, 0.08],
+      targetPitch: [-0.15, 0.22, 0.35, 0.12, -0.08],
       defaults: {
-        trimStart: 0.05, trimEnd: 0.92,
-        pitch: 7, pitchDrop: -0.08,
-        attack: 0.018, decay: 0.52,
-        filterType: 'bandpass', filterFreq: 980, filterQ: 3.0,
-        wetness: 0.36, drive: 0.4, reverb: 0.34, delay: 0.28,
-        bodyBoost: 0.22, crackle: 0.22,
-        envelope: [0.8, 1.0, 0.85, 0.52, 0.08],
-        pitchCurve: [-0.1, 0.15, 0.3, 0.1, -0.05],
+        trimStart: 0.04, trimEnd: 0.90,
+        pitch: 7, pitchDrop: 0.45,
+        attack: 0.016, decay: 0.54,
+        filterType: 'bandpass', filterFreq: 980, filterQ: 3.4,
+        wetness: 0.36, drive: 0.35, reverb: 0.26, delay: 0.20,
+        bodyBoost: 0.08, crackle: 0.12, oscillations: 0.78, squeeze: 0.18,
+        envelope: [0.78, 1.0, 0.88, 0.54, 0.08],
+        pitchCurve: [-0.15, 0.22, 0.35, 0.12, -0.08],
       },
     },
     riser: {
@@ -141,16 +194,23 @@
       short: 'FX',
       color: '#F472B6',
       icon: '🚀',
-      desc: 'Building whoosh-to-rip sweep for DJ drops',
+      desc: 'Sweeping build-up into a roaring DJ drop',
+      zones: [
+        { pos: 0.15, label: 'SWELL' },
+        { pos: 0.52, label: 'RISE UP' },
+        { pos: 0.86, label: 'PEAK DROP' },
+      ],
+      targetCurve: [0.14, 0.42, 0.74, 1.0, 0.18],
+      targetPitch: [-0.85, -0.35, 0.18, 0.72, 1.0],
       defaults: {
         trimStart: 0.0, trimEnd: 1.0,
-        pitch: 0, pitchDrop: -0.85,
-        attack: 0.18, decay: 1.1,
-        filterType: 'bandpass', filterFreq: 1200, filterQ: 2.8,
-        wetness: 0.65, drive: 0.35, reverb: 0.48, delay: 0.35,
-        bodyBoost: 0.25, crackle: 0.4,
-        envelope: [0.15, 0.42, 0.72, 1.0, 0.18],
-        pitchCurve: [-0.8, -0.35, 0.15, 0.65, 1.0],
+        pitch: 0, pitchDrop: 0.92,
+        attack: 0.14, decay: 1.05,
+        filterType: 'bandpass', filterFreq: 1200, filterQ: 3.0,
+        wetness: 0.65, drive: 0.30, reverb: 0.36, delay: 0.24,
+        bodyBoost: 0.10, crackle: 0.22, oscillations: 0.82, squeeze: 0.1,
+        envelope: [0.14, 0.42, 0.74, 1.0, 0.18],
+        pitchCurve: [-0.85, -0.35, 0.18, 0.72, 1.0],
       },
     },
   };
@@ -163,17 +223,16 @@
     { max: 1.01, label: 'Full Swamp', color: '#F97316', badge: 'SWAMP' },
   ];
 
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
   function getWetnessInfo(w) {
     const val = clamp(Number(w) || 0, 0, 1);
     return WETNESS_LABELS.find((x) => val < x.max) || WETNESS_LABELS[WETNESS_LABELS.length - 1];
   }
 
-  function clamp(v, lo, hi) {
-    return v < lo ? lo : v > hi ? hi : v;
-  }
-
   function makeDistortionCurve(amount) {
-    const k = clamp(amount, 0, 1) * 48;
+    const k = clamp(amount, 0, 1) * 32;
     const n = 256;
     const curve = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -183,28 +242,35 @@
     return curve;
   }
 
+  function makeSoftLimiterCurve() {
+    const n = 512;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = Math.tanh(x * 1.15) * 0.92;
+    }
+    return curve;
+  }
+
   function buildNoiseBuffer(ctx, durSec = 0.8) {
     const len = Math.max(1, Math.floor(ctx.sampleRate * durSec));
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     return buf;
   }
 
-  function buildTileReverbIR(ctx, durSec = 1.15) {
+  function buildTileReverbIR(ctx, durSec = 0.95) {
     const rate = ctx.sampleRate;
     const len = Math.max(1, Math.floor(rate * durSec));
     const ir = ctx.createBuffer(2, len, rate);
     for (let ch = 0; ch < 2; ch++) {
       const d = ir.getChannelData(ch);
-      // Tiled bathroom early reflections + smooth tail
       for (let i = 0; i < len; i++) {
         const t = i / len;
-        const env = Math.pow(1 - t, 2.35);
-        const early = i < rate * 0.08 && (i % Math.floor(rate * 0.013) < 12) ? 0.55 : 0;
-        d[i] = ((Math.random() * 2 - 1) * 0.65 + early * (Math.random() * 2 - 1)) * env;
+        const env = Math.pow(1 - t, 2.8);
+        const early = i < rate * 0.07 && (i % Math.floor(rate * 0.014) < 10) ? 0.35 : 0;
+        d[i] = ((Math.random() * 2 - 1) * 0.45 + early * (Math.random() * 2 - 1)) * env;
       }
     }
     return ir;
@@ -219,10 +285,81 @@
     return arr[i0] * (1 - frac) + arr[i1] * frac;
   }
 
+  /**
+   * Computes a 0..100% Match Score comparing user's molded params to the target role's 2D template.
+   */
+  function computeTemplateMatch(params, roleId) {
+    const role = ROLES[roleId] || ROLES.kick;
+    const env = params.envelope || [1, 0.5, 0.2, 0.05, 0];
+    const tgt = role.targetCurve;
+    let err = 0;
+    for (let i = 0; i < 5; i++) {
+      err += Math.abs(clamp(env[i] ?? 0, 0, 1) - tgt[i]);
+    }
+    const envScore = Math.max(0, 1 - err / 2.2);
+
+    const pCur = params.pitchCurve || [0, 0, 0, 0, 0];
+    const pTgt = role.targetPitch;
+    let pErr = 0;
+    for (let i = 0; i < 5; i++) {
+      pErr += Math.abs(clamp(pCur[i] ?? 0, -1, 1) - pTgt[i]);
+    }
+    const pitchScore = Math.max(0, 1 - pErr / 4.0);
+
+    const defTrim = (role.defaults.trimEnd || 0.5) - (role.defaults.trimStart || 0);
+    const curTrim = (params.trimEnd ?? 1) - (params.trimStart ?? 0);
+    const trimScore = Math.max(0, 1 - Math.abs(curTrim - defTrim) / 0.75);
+
+    const total = Math.round((envScore * 0.55 + pitchScore * 0.25 + trimScore * 0.20) * 100);
+    return clamp(total, 0, 100);
+  }
+
+  /**
+   * Interpolates between raw unmolded fart params (amount=0) and target molded params (amount=1).
+   */
+  function interpolateParams(targetParams, amount) {
+    const t = clamp(amount, 0, 1);
+    const raw = {
+      trimStart: 0.0, trimEnd: 1.0,
+      pitch: 0, pitchDrop: 0.0,
+      attack: 0.008, decay: 0.85,
+      filterType: targetParams.filterType || 'lowpass',
+      filterFreq: 4800, filterQ: 0.7,
+      wetness: 0.05, drive: 0.0, reverb: 0.0, delay: 0.0,
+      bodyBoost: 0.0, crackle: 0.0, oscillations: 0.5, squeeze: 0.0,
+      envelope: [0.9, 1.0, 0.95, 0.88, 0.75],
+      pitchCurve: [0.0, 0.0, 0.0, 0.0, 0.0],
+    };
+    const tgtEnv = targetParams.envelope || [1, 0.5, 0.2, 0.05, 0];
+    const tgtPit = targetParams.pitchCurve || [0, 0, 0, 0, 0];
+    return {
+      trimStart: lerp(raw.trimStart, targetParams.trimStart ?? 0, t),
+      trimEnd: lerp(raw.trimEnd, targetParams.trimEnd ?? 1, t),
+      pitch: lerp(raw.pitch, targetParams.pitch ?? 0, t),
+      pitchDrop: lerp(raw.pitchDrop, targetParams.pitchDrop ?? 0.3, t),
+      attack: lerp(raw.attack, targetParams.attack ?? 0.004, t),
+      decay: lerp(raw.decay, targetParams.decay ?? 0.3, t),
+      filterType: t < 0.12 ? 'allpass' : (targetParams.filterType || 'lowpass'),
+      filterFreq: lerp(raw.filterFreq, targetParams.filterFreq ?? 800, t),
+      filterQ: lerp(raw.filterQ, targetParams.filterQ ?? 1.5, t),
+      wetness: lerp(raw.wetness, targetParams.wetness ?? 0.3, t),
+      drive: lerp(raw.drive, targetParams.drive ?? 0.25, t),
+      reverb: lerp(raw.reverb, targetParams.reverb ?? 0.15, t),
+      delay: lerp(raw.delay, targetParams.delay ?? 0, t),
+      bodyBoost: lerp(raw.bodyBoost, targetParams.bodyBoost ?? 0.15, t),
+      crackle: lerp(raw.crackle, targetParams.crackle ?? 0.1, t),
+      oscillations: lerp(raw.oscillations, targetParams.oscillations ?? 0.5, t),
+      squeeze: lerp(raw.squeeze, targetParams.squeeze ?? 0.3, t),
+      envelope: raw.envelope.map((v, i) => lerp(v, tgtEnv[i] ?? 0, t)),
+      pitchCurve: raw.pitchCurve.map((v, i) => lerp(v, tgtPit[i] ?? 0, t)),
+    };
+  }
+
   class FartSynthEngine {
     constructor() {
       this.ctx = null;
       this.masterGain = null;
+      this.limiter = null;
       this.compressor = null;
       this.masterAnalyser = null;
       this.recordDest = null;
@@ -233,9 +370,10 @@
       this.delayReturn = null;
       this.noiseBuffer = null;
 
-      this.rawBuffers = new Map(); // filename -> AudioBuffer
-      this.moldedCache = new Map(); // key -> { buffer, peaks }
+      this.rawBuffers = new Map();
       this.manifest = [];
+      this.activeVoices = 0;
+      this.MAX_VOICES = 18;
 
       this.recorder = null;
       this.recordChunks = [];
@@ -247,18 +385,23 @@
     ensureContext() {
       if (!this.ctx) {
         const Ctx = root.AudioContext || root.webkitAudioContext;
-        if (!Ctx) throw new Error('Web Audio API is not supported in this browser.');
-        this.ctx = new Ctx();
+        if (!Ctx) throw new Error('Web Audio API unavailable.');
+        this.ctx = new Ctx({ latencyHint: 'interactive' });
 
+        // Clean headroom-staged master bus: compressor -> soft brickwall limiter -> gain -> analyser
         this.compressor = this.ctx.createDynamicsCompressor();
-        this.compressor.threshold.value = -12;
-        this.compressor.knee.value = 18;
-        this.compressor.ratio.value = 4.5;
-        this.compressor.attack.value = 0.004;
-        this.compressor.release.value = 0.14;
+        this.compressor.threshold.value = -16;
+        this.compressor.knee.value = 16;
+        this.compressor.ratio.value = 3.5;
+        this.compressor.attack.value = 0.008;
+        this.compressor.release.value = 0.18;
+
+        this.limiter = this.ctx.createWaveShaper();
+        this.limiter.curve = makeSoftLimiterCurve();
+        this.limiter.oversample = 'none';
 
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = 0.92;
+        this.masterGain.gain.value = 0.82;
 
         this.masterAnalyser = this.ctx.createAnalyser();
         this.masterAnalyser.fftSize = 256;
@@ -266,35 +409,36 @@
 
         this.recordDest = this.ctx.createMediaStreamDestination();
 
-        // Shared Bathroom Tile Reverb bus
+        // Shared Bathroom Tile Reverb bus (controlled level so it never swamps the mix)
         this.reverbNode = this.ctx.createConvolver();
-        this.reverbNode.buffer = buildTileReverbIR(this.ctx, 1.25);
+        this.reverbNode.buffer = buildTileReverbIR(this.ctx, 0.95);
         this.reverbReturn = this.ctx.createGain();
-        this.reverbReturn.gain.value = 0.52;
+        this.reverbReturn.gain.value = 0.32;
         this.reverbNode.connect(this.reverbReturn);
         this.reverbReturn.connect(this.compressor);
 
         // Shared Slapback Echo bus
-        this.delayNode = this.ctx.createDelay(1.0);
-        this.delayNode.delayTime.value = 0.19;
+        this.delayNode = this.ctx.createDelay(0.8);
+        this.delayNode.delayTime.value = 0.18;
         this.delayFeedback = this.ctx.createGain();
-        this.delayFeedback.gain.value = 0.34;
+        this.delayFeedback.gain.value = 0.24;
         this.delayReturn = this.ctx.createGain();
-        this.delayReturn.gain.value = 0.45;
+        this.delayReturn.gain.value = 0.26;
         this.delayNode.connect(this.delayFeedback);
         this.delayFeedback.connect(this.delayNode);
         this.delayNode.connect(this.delayReturn);
         this.delayReturn.connect(this.compressor);
 
-        this.noiseBuffer = buildNoiseBuffer(this.ctx, 1.2);
+        this.noiseBuffer = buildNoiseBuffer(this.ctx, 0.65);
 
-        this.compressor.connect(this.masterGain);
+        this.compressor.connect(this.limiter);
+        this.limiter.connect(this.masterGain);
         this.masterGain.connect(this.masterAnalyser);
         this.masterAnalyser.connect(this.ctx.destination);
         this.masterGain.connect(this.recordDest);
       }
 
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state !== 'running') {
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
@@ -316,9 +460,7 @@
     }
 
     async loadSampleBuffer(filename) {
-      if (this.rawBuffers.has(filename)) {
-        return this.rawBuffers.get(filename);
-      }
+      if (this.rawBuffers.has(filename)) return this.rawBuffers.get(filename);
       const ctx = this.ensureContext();
       const url = './assets/farts/' + encodeURIComponent(filename);
       const resp = await fetch(url);
@@ -329,10 +471,7 @@
       return buf;
     }
 
-    /**
-     * Extracts normalized waveform peaks for drawing raw or molded waveforms.
-     */
-    computePeaksFromBuffer(audioBuffer, numBars = 120) {
+    computePeaksFromBuffer(audioBuffer, numBars = 140) {
       const data = audioBuffer.getChannelData(0);
       const step = Math.max(1, Math.floor(data.length / numBars));
       const peaks = new Float32Array(numBars);
@@ -348,298 +487,294 @@
         peaks[i] = peak;
         if (peak > maxVal) maxVal = peak;
       }
-      for (let i = 0; i < numBars; i++) {
-        peaks[i] = peaks[i] / maxVal;
-      }
+      for (let i = 0; i < numBars; i++) peaks[i] /= maxVal;
       return peaks;
     }
 
-    /**
-     * Computes a real-time preview waveform of what the molded instrument looks like,
-     * showing trim, envelope curve, pitch squeeze, and wetness bubble texture.
-     */
     computeMoldedPreviewPeaks(rawBuffer, params, numBars = 140) {
       const data = rawBuffer.getChannelData(0);
       const total = data.length;
-      const startIdx = Math.floor(clamp(params.trimStart, 0, 0.92) * total);
-      const endIdx = Math.max(startIdx + 64, Math.floor(clamp(params.trimEnd, 0.08, 1.0) * total));
+      const startIdx = Math.floor(clamp(params.trimStart || 0, 0, 0.90) * total);
+      const endIdx = Math.max(startIdx + 64, Math.floor(clamp(params.trimEnd != null ? params.trimEnd : 1, 0.10, 1.0) * total));
       const span = endIdx - startIdx;
       const out = new Float32Array(numBars);
       const env = params.envelope || [1, 0.5, 0];
       const wet = clamp(params.wetness || 0, 0, 1);
       const drive = clamp(params.drive || 0, 0, 1);
-      const crackle = clamp(params.crackle || 0, 0, 1);
+      const oscKeep = clamp(params.oscillations != null ? params.oscillations : 0.5, 0, 1);
+      const sq = clamp(params.squeeze || 0, 0, 1);
 
       let maxP = 0.001;
       for (let i = 0; i < numBars; i++) {
         const t = i / (numBars - 1);
-        const s0 = startIdx + Math.floor(t * span);
-        const s1 = Math.min(endIdx, Math.max(s0 + 1, startIdx + Math.floor(((i + 1) / numBars) * span)));
+        // Squeeze visually compresses the wave energy toward the front
+        const srcT = Math.pow(t, 1 + sq * 0.65);
+        const s0 = startIdx + Math.floor(srcT * span);
+        const s1 = Math.min(endIdx, Math.max(s0 + 1, startIdx + Math.floor(Math.min(1, srcT + 1 / numBars) * span)));
         let peak = 0;
         for (let j = s0; j < s1; j++) {
           const a = Math.abs(data[j]);
           if (a > peak) peak = a;
         }
-        // Apply user-sculpted envelope
-        const eVal = clamp(interpolateCurve(env, t), 0.02, 1.1);
+        const eVal = clamp(interpolateCurve(env, t), 0.0, 1.08);
         let molded = peak * eVal;
 
-        // Show acoustic wetness bubbles/squelch modulation
-        if (wet > 0.02) {
-          const bubble = 0.5 + 0.5 * Math.sin(t * (26 + wet * 48) + Math.sin(t * 17) * 2.2);
-          molded = molded * (1 - wet * 0.25 + wet * 0.58 * bubble);
+        // Emphasize or smooth sphincter oscillations visually
+        if (oscKeep > 0.3) {
+          const flap = 0.55 + 0.45 * Math.sin(t * (28 + oscKeep * 32));
+          molded *= lerp(1.0, flap, (oscKeep - 0.3) * 0.85);
         }
 
-        // Show body punch on early transient
-        if (params.bodyBoost > 0.05) {
-          const punch = Math.exp(-t * 4.5) * params.bodyBoost * 0.55;
-          molded = Math.max(molded, punch * eVal);
+        // Wetness bubbles texture
+        if (wet > 0.04) {
+          const bubble = 0.5 + 0.5 * Math.sin(t * (22 + wet * 44) + Math.sin(t * 15) * 2.0);
+          molded *= (1 - wet * 0.22 + wet * 0.52 * bubble);
         }
 
-        // Show crackle / hat shimmer density
-        if (crackle > 0.1) {
-          const fuzz = 0.85 + 0.3 * Math.abs(Math.sin(i * 1.97));
-          molded *= fuzz;
-        }
-
-        // Soft saturation visual boost
-        molded = Math.tanh(molded * (1 + drive * 2.4));
+        // Drive warmth
+        molded = Math.tanh(molded * (1 + drive * 2.0));
         out[i] = molded;
         if (molded > maxP) maxP = molded;
       }
-      for (let i = 0; i < numBars; i++) {
-        out[i] = out[i] / maxP;
-      }
+      for (let i = 0; i < numBars; i++) out[i] /= maxP;
       return out;
     }
 
     /**
-     * Play a molded instrument right now (or scheduled at `when` for tight step sequencing).
-     * Optional `semitoneOffset` lets Lead/Bass play melodies, and `destNode` lets DJ decks route through EQ/crossfader.
+     * Plays a molded fart instrument cleanly with zero node leaks and real-fart-first sculpting.
      */
     async playInstrument(inst, opts = {}) {
       const ctx = this.ensureContext();
+      if (this.activeVoices >= this.MAX_VOICES) return null;
+
       const rawBuf = opts.rawBuffer || (await this.loadSampleBuffer(inst.sampleFilename));
-      const p = inst.params || (ROLES[inst.role] || ROLES.kick).defaults;
+      const p = opts.paramsOverride || inst.params || (ROLES[inst.role] || ROLES.kick).defaults;
       const t0 = Math.max(ctx.currentTime, opts.when || ctx.currentTime);
-      const velocity = clamp(opts.velocity != null ? opts.velocity : 1.0, 0.05, 1.4);
+      const velocity = clamp(opts.velocity != null ? opts.velocity : 0.9, 0.05, 1.25);
       const dest = opts.destNode || this.compressor;
-      const wetBoost = clamp(opts.wetBoost != null ? opts.wetBoost : 0, -0.5, 0.8);
-      const effectiveWet = clamp((p.wetness || 0) + wetBoost, 0, 1);
+      const effectiveWet = clamp((p.wetness || 0) + (opts.wetBoost || 0), 0, 1);
+      const oscKeep = clamp(p.oscillations != null ? p.oscillations : 0.5, 0, 1);
+      const squeeze = clamp(p.squeeze || 0, 0, 1);
+
       const semiOffset = (opts.semitoneOffset || 0) + (p.pitch || 0);
-      const playbackBase = Math.pow(2, semiOffset / 12);
+      const playbackBase = clamp(Math.pow(2, semiOffset / 12), 0.22, 4.0);
 
-      // Determine sample slice
       const durTotal = rawBuf.duration;
-      const sliceStart = clamp(p.trimStart || 0, 0, 0.92) * durTotal;
-      const sliceEnd = clamp(p.trimEnd != null ? p.trimEnd : 1, 0.08, 1.0) * durTotal;
-      const sliceDur = Math.max(0.04, sliceEnd - sliceStart);
-      const targetDur = clamp(p.decay || 0.25, 0.05, 2.8);
+      const sliceStart = clamp(p.trimStart || 0, 0, 0.90) * durTotal;
+      const sliceEnd = clamp(p.trimEnd != null ? p.trimEnd : 1, 0.10, 1.0) * durTotal;
+      const sliceDur = Math.max(0.05, sliceEnd - sliceStart);
+      // Squeeze tightens duration aggressively so it sounds punchy like a real drum
+      const baseDecay = clamp(p.decay || 0.28, 0.05, 2.2);
+      const targetDur = Math.max(0.055, baseDecay * (1 - squeeze * 0.42));
 
-      // Output bus for this voice
-      const voiceOut = ctx.createGain();
+      const nodesToDisconnect = [];
+      const reg = (n) => { nodesToDisconnect.push(n); return n; };
+
+      // 1. Voice envelope (dramatic sculpting — controls actual loudness curve of the fart!)
+      const voiceOut = reg(ctx.createGain());
+      const peakGain = 0.48 * velocity; // Clean headroom so stacked hits NEVER overload!
+      const atk = clamp(p.attack || 0.003, 0.001, 0.25);
       voiceOut.gain.setValueAtTime(0.0001, t0);
-      voiceOut.gain.linearRampToValueAtTime(0.88 * velocity, t0 + clamp(p.attack || 0.004, 0.001, 0.35));
-
-      // Apply user-sculpted multi-point envelope curve
       const envPts = Array.isArray(p.envelope) && p.envelope.length >= 2 ? p.envelope : [1, 0.5, 0.1, 0];
-      const steps = 12;
-      for (let i = 1; i <= steps; i++) {
-        const nt = i / steps;
-        const val = Math.max(0.0001, interpolateCurve(envPts, nt) * 0.88 * velocity);
-        voiceOut.gain.linearRampToValueAtTime(val, t0 + Math.max(0.008, nt * targetDur));
+      voiceOut.gain.linearRampToValueAtTime(Math.max(0.0001, peakGain * Math.max(0.05, envPts[0])), t0 + atk);
+      const segs = 10;
+      for (let i = 1; i <= segs; i++) {
+        const nt = i / segs;
+        const ev = clamp(interpolateCurve(envPts, nt), 0.0001, 1.05);
+        voiceOut.gain.linearRampToValueAtTime(Math.max(0.0001, peakGain * ev), t0 + Math.max(atk + 0.004, nt * targetDur));
       }
-      voiceOut.gain.exponentialRampToValueAtTime(0.0001, t0 + targetDur + 0.045);
+      voiceOut.gain.exponentialRampToValueAtTime(0.0001, t0 + targetDur + 0.035);
 
-      // Main sample source
-      const src = ctx.createBufferSource();
+      // 2. Real Fart Sample Source (the HERO!)
+      const src = reg(ctx.createBufferSource());
       src.buffer = rawBuf;
 
-      // Apply user-sculpted pitch curve over the note
+      // Dramatic pitch curve bend (±24 st scaled by pitchDrop)
       const pCurve = Array.isArray(p.pitchCurve) && p.pitchCurve.length >= 2 ? p.pitchCurve : [0, 0];
-      const pitchDepth = clamp(p.pitchDrop != null ? p.pitchDrop : 0.2, -1, 1);
-      src.playbackRate.setValueAtTime(clamp(playbackBase * Math.pow(2, (pCurve[0] * 12 * Math.abs(pitchDepth)) / 12), 0.18, 4.5), t0);
+      const depthSemi = clamp(p.pitchDrop != null ? p.pitchDrop : 0.4, 0, 1) * 18;
+      src.playbackRate.setValueAtTime(clamp(playbackBase * Math.pow(2, (pCurve[0] * depthSemi) / 12), 0.2, 4.5), t0);
       for (let i = 1; i <= 6; i++) {
         const nt = i / 6;
-        const curveVal = interpolateCurve(pCurve, nt);
-        const rate = clamp(playbackBase * Math.pow(2, (curveVal * 12 * Math.abs(pitchDepth)) / 12), 0.18, 4.5);
-        src.playbackRate.linearRampToValueAtTime(rate, t0 + nt * targetDur);
+        const cv = clamp(interpolateCurve(pCurve, nt), -1, 1);
+        src.playbackRate.linearRampToValueAtTime(clamp(playbackBase * Math.pow(2, (cv * depthSemi) / 12), 0.2, 4.5), t0 + nt * targetDur);
       }
 
-      // Main tone filter
-      const mainFilter = ctx.createBiquadFilter();
+      // Tone filter
+      const mainFilter = reg(ctx.createBiquadFilter());
       mainFilter.type = p.filterType || 'lowpass';
-      const baseFreq = clamp(p.filterFreq || 800, 75, 10000);
-      mainFilter.frequency.setValueAtTime(baseFreq, t0);
-      mainFilter.Q.setValueAtTime(clamp(p.filterQ || 1.4, 0.4, 12), t0);
+      mainFilter.frequency.setValueAtTime(clamp(p.filterFreq || 800, 80, 9000), t0);
+      mainFilter.Q.setValueAtTime(clamp(p.filterQ || 1.4, 0.5, 10), t0);
 
-      // WETNESS DSP (Acoustic Wetness: bubbly resonant formant sweep + squelch LFO + wet splash harmonics)
-      const wetFilter = ctx.createBiquadFilter();
-      wetFilter.type = 'bandpass';
-      wetFilter.frequency.setValueAtTime(340 + effectiveWet * 620, t0);
-      wetFilter.Q.setValueAtTime(1.2 + effectiveWet * 7.5, t0);
+      // Drive / saturator
+      const shaper = reg(ctx.createWaveShaper());
+      shaper.curve = makeDistortionCurve(p.drive || 0.2);
+      shaper.oversample = 'none';
 
-      const wetLfo = ctx.createOscillator();
-      wetLfo.type = 'sine';
-      wetLfo.frequency.setValueAtTime(14 + effectiveWet * 28, t0);
-      const wetLfoDepth = ctx.createGain();
-      wetLfoDepth.gain.setValueAtTime(effectiveWet * (220 + effectiveWet * 520), t0);
-      wetLfo.connect(wetLfoDepth);
-      wetLfoDepth.connect(wetFilter.frequency);
+      // Optional sphincter oscillation booster (choppy rhythmic flutter preservation)
+      const oscGate = reg(ctx.createGain());
+      oscGate.gain.setValueAtTime(1.0, t0);
+      let flutterLfo = null;
+      if (oscKeep > 0.52) {
+        flutterLfo = reg(ctx.createOscillator());
+        flutterLfo.type = 'triangle';
+        flutterLfo.frequency.setValueAtTime(18 + oscKeep * 26, t0);
+        const fDepth = reg(ctx.createGain());
+        fDepth.gain.value = (oscKeep - 0.5) * 0.65;
+        flutterLfo.connect(fDepth);
+        fDepth.connect(oscGate.gain);
+        flutterLfo.start(t0);
+        flutterLfo.stop(t0 + targetDur + 0.05);
+      }
 
-      // Second bubble chirp oscillator modulated for squelchy moisture
-      const wetSubOsc = ctx.createOscillator();
-      wetSubOsc.type = 'triangle';
-      wetSubOsc.frequency.setValueAtTime(110 + effectiveWet * 140, t0);
-      wetSubOsc.frequency.exponentialRampToValueAtTime(65 + effectiveWet * 90, t0 + Math.min(targetDur, 0.3));
-      const bubbleLfo = ctx.createOscillator();
-      bubbleLfo.type = 'sine';
-      bubbleLfo.frequency.setValueAtTime(19 + effectiveWet * 33, t0);
-      const bubbleDepth = ctx.createGain();
-      bubbleDepth.gain.setValueAtTime(45 + effectiveWet * 180, t0);
-      bubbleLfo.connect(bubbleDepth);
-      bubbleDepth.connect(wetSubOsc.frequency);
-
-      const wetGain = ctx.createGain();
-      wetGain.gain.setValueAtTime(effectiveWet * 0.72, t0);
-      const wetSubGain = ctx.createGain();
-      wetSubGain.gain.setValueAtTime(effectiveWet * effectiveWet * 0.24, t0);
-
-      // Drive / Saturator (warm analog crunch so farts aren't thin/dry)
-      const shaper = ctx.createWaveShaper();
-      shaper.curve = makeDistortionCurve(p.drive || 0.25);
-      shaper.oversample = '2x';
-
-      // Connect main sample path
       src.connect(mainFilter);
       mainFilter.connect(shaper);
-      shaper.connect(voiceOut);
+      shaper.connect(oscGate);
+      oscGate.connect(voiceOut);
 
-      // Parallel acoustic wetness squelch path
-      src.connect(wetFilter);
-      wetFilter.connect(wetGain);
-      wetGain.connect(shaper);
+      // 3. Acoustic Wetness squelch path (modulated bandpass of the ACTUAL fart!)
+      let wetLfo = null;
+      if (effectiveWet > 0.04) {
+        const wetFilter = reg(ctx.createBiquadFilter());
+        wetFilter.type = 'bandpass';
+        wetFilter.frequency.setValueAtTime(320 + effectiveWet * 680, t0);
+        wetFilter.Q.setValueAtTime(1.4 + effectiveWet * 6.5, t0);
 
-      wetSubOsc.connect(wetSubGain);
-      wetSubGain.connect(wetFilter);
+        wetLfo = reg(ctx.createOscillator());
+        wetLfo.type = 'sine';
+        wetLfo.frequency.setValueAtTime(15 + effectiveWet * 30, t0);
+        const wetLfoDepth = reg(ctx.createGain());
+        wetLfoDepth.gain.value = effectiveWet * (180 + effectiveWet * 480);
+        wetLfo.connect(wetLfoDepth);
+        wetLfoDepth.connect(wetFilter.frequency);
 
-      // Sub Body Punch synthesizer (makes Kick & Bass hit like a real club drum!)
-      let bodyOsc = null;
-      if ((p.bodyBoost || 0) > 0.04) {
-        bodyOsc = ctx.createOscillator();
+        const wetGain = reg(ctx.createGain());
+        wetGain.gain.value = effectiveWet * 0.68;
+
+        src.connect(wetFilter);
+        wetFilter.connect(wetGain);
+        wetGain.connect(voiceOut);
+        wetLfo.start(t0);
+        wetLfo.stop(t0 + targetDur + 0.05);
+      }
+
+      // 4. Subtle sub-punch reinforcement (gentle, never drowns out the real fart!)
+      const bodyAmt = clamp(p.bodyBoost || 0, 0, 1);
+      if (bodyAmt > 0.06) {
+        const bodyOsc = reg(ctx.createOscillator());
         bodyOsc.type = 'sine';
-        const bodyGain = ctx.createGain();
-        const startHz = inst.role === 'kick' ? 165 : inst.role === 'bass' ? 98 * Math.pow(2, (opts.semitoneOffset || 0) / 12) : 210;
-        const endHz = inst.role === 'kick' ? 42 : inst.role === 'bass' ? 48 * Math.pow(2, (opts.semitoneOffset || 0) / 12) : 115;
+        const bodyGain = reg(ctx.createGain());
+        const startHz = inst.role === 'kick' ? 148 : 96;
+        const endHz = inst.role === 'kick' ? 44 : 50;
         bodyOsc.frequency.setValueAtTime(startHz, t0);
-        bodyOsc.frequency.exponentialRampToValueAtTime(Math.max(30, endHz), t0 + Math.min(targetDur, 0.22));
-        bodyGain.gain.setValueAtTime(clamp(p.bodyBoost, 0, 1) * 0.65 * velocity, t0);
-        bodyGain.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.min(targetDur + 0.03, 0.42));
+        bodyOsc.frequency.exponentialRampToValueAtTime(endHz, t0 + Math.min(targetDur, 0.16));
+        bodyGain.gain.setValueAtTime(bodyAmt * 0.28 * velocity, t0);
+        bodyGain.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.min(targetDur + 0.02, 0.22));
         bodyOsc.connect(bodyGain);
         bodyGain.connect(voiceOut);
         bodyOsc.start(t0);
-        bodyOsc.stop(t0 + Math.min(targetDur + 0.06, 0.46));
+        bodyOsc.stop(t0 + Math.min(targetDur + 0.04, 0.25));
       }
 
-      // Crackle / Air sizzle layer (makes Hi-Hat, Snare, Clap snap!)
-      let noiseSrc = null;
-      if ((p.crackle || 0) > 0.04 && this.noiseBuffer) {
-        noiseSrc = ctx.createBufferSource();
-        noiseSrc.buffer = this.noiseBuffer;
-        const nFilter = ctx.createBiquadFilter();
+      // 5. Subtle crackle/snap layer (for snare, hat, clap)
+      const crackAmt = clamp(p.crackle || 0, 0, 1);
+      if (crackAmt > 0.06 && this.noiseBuffer) {
+        const nSrc = reg(ctx.createBufferSource());
+        nSrc.buffer = this.noiseBuffer;
+        const nFilter = reg(ctx.createBiquadFilter());
         nFilter.type = inst.role === 'hihat' ? 'highpass' : 'bandpass';
-        nFilter.frequency.setValueAtTime(inst.role === 'hihat' ? 5200 : 2100 + effectiveWet * 900, t0);
-        nFilter.Q.setValueAtTime(inst.role === 'hihat' ? 1.2 : 0.9, t0);
-        const nGain = ctx.createGain();
-        const crackAmt = clamp(p.crackle, 0, 1) * 0.36 * velocity;
-        nGain.gain.setValueAtTime(crackAmt, t0);
-        nGain.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.min(targetDur, inst.role === 'hihat' ? 0.09 : 0.22));
-        noiseSrc.connect(nFilter);
+        nFilter.frequency.value = inst.role === 'hihat' ? 5000 : 2200;
+        const nGain = reg(ctx.createGain());
+        nGain.gain.setValueAtTime(crackAmt * 0.18 * velocity, t0);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.min(targetDur, 0.12));
+        nSrc.connect(nFilter);
         nFilter.connect(nGain);
         nGain.connect(voiceOut);
-        noiseSrc.start(t0);
-        noiseSrc.stop(t0 + Math.min(targetDur + 0.04, 0.28));
+        nSrc.start(t0);
+        nSrc.stop(t0 + Math.min(targetDur + 0.02, 0.14));
       }
 
-      // Route to destination + FX sends
+      // Connect voice to deck/master & optional FX sends
       voiceOut.connect(dest);
 
       const revSend = clamp((opts.reverbSend != null ? opts.reverbSend : p.reverb) || 0, 0, 1);
-      if (revSend > 0.02) {
-        const rg = ctx.createGain();
-        rg.gain.value = revSend * 0.58;
+      if (revSend > 0.03) {
+        const rg = reg(ctx.createGain());
+        rg.gain.value = revSend * 0.34;
         voiceOut.connect(rg);
         rg.connect(this.reverbNode);
       }
 
       const dlySend = clamp((opts.delaySend != null ? opts.delaySend : p.delay) || 0, 0, 1);
-      if (dlySend > 0.02) {
-        const dg = ctx.createGain();
-        dg.gain.value = dlySend * 0.45;
+      if (dlySend > 0.03) {
+        const dg = reg(ctx.createGain());
+        dg.gain.value = dlySend * 0.26;
         voiceOut.connect(dg);
         dg.connect(this.delayNode);
       }
 
-      const playDur = Math.max(targetDur + 0.06, Math.min(sliceDur / playbackBase, targetDur + 0.1));
+      // Start sample & schedule clean node teardown so memory/CPU NEVER pile up
+      this.activeVoices++;
+      const totalDur = targetDur + 0.06;
       src.start(t0, sliceStart, Math.min(sliceDur, Math.max(0.05, sliceDur)));
-      src.stop(t0 + playDur);
-      wetLfo.start(t0);
-      wetLfo.stop(t0 + playDur);
-      bubbleLfo.start(t0);
-      bubbleLfo.stop(t0 + playDur);
-      wetSubOsc.start(t0);
-      wetSubOsc.stop(t0 + playDur);
+      src.stop(t0 + totalDur);
 
-      return { endTime: t0 + playDur };
+      const cleanupMs = Math.max(120, Math.round((t0 - ctx.currentTime + totalDur + 0.18) * 1000));
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        this.activeVoices = Math.max(0, this.activeVoices - 1);
+        for (let i = 0; i < nodesToDisconnect.length; i++) {
+          try { nodesToDisconnect[i].disconnect(); } catch (_) {}
+        }
+      };
+      src.onended = cleanup;
+      setTimeout(cleanup, cleanupMs);
+
+      return { endTime: t0 + totalDur };
     }
 
-    /**
-     * Play a quick DJ airhorn-style fart drop or vinyl scratch chirp
-     */
     playScratchChirp(rate = 1.0, wetness = 0.5) {
       const ctx = this.ensureContext();
+      if (this.activeVoices >= this.MAX_VOICES) return;
       const t0 = ctx.currentTime;
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const g = ctx.createGain();
       osc.type = 'sawtooth';
-      const base = 75 + Math.abs(rate) * 68;
+      const base = 78 + Math.abs(rate) * 60;
       osc.frequency.setValueAtTime(base, t0);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(42, base * (rate > 0 ? 1.45 : 0.62)), t0 + 0.065);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(42, base * (rate > 0 ? 1.4 : 0.65)), t0 + 0.06);
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(340 + wetness * 680, t0);
-      filter.Q.setValueAtTime(2.8 + wetness * 3.5, t0);
+      filter.frequency.value = 340 + wetness * 620;
+      filter.Q.value = 2.6 + wetness * 3.0;
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.09, t0 + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.075);
+      g.gain.linearRampToValueAtTime(0.07, t0 + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
       osc.connect(filter);
       filter.connect(g);
       g.connect(this.compressor);
       osc.start(t0);
-      osc.stop(t0 + 0.085);
+      osc.stop(t0 + 0.08);
+      osc.onended = () => {
+        try { osc.disconnect(); filter.disconnect(); g.disconnect(); } catch (_) {}
+      };
     }
 
-    /**
-     * Live master mix recording (WebM/Ogg/MP4 via MediaRecorder)
-     */
     startRecording() {
-      const ctx = this.ensureContext();
+      this.ensureContext();
       if (!this.recordDest || typeof MediaRecorder === 'undefined') {
-        throw new Error('Recording is not supported in this browser.');
+        throw new Error('Recording unavailable.');
       }
       this.recordChunks = [];
       const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
       let chosenMime = '';
       for (const m of mimeCandidates) {
-        if (MediaRecorder.isTypeSupported(m)) {
-          chosenMime = m;
-          break;
-        }
+        if (MediaRecorder.isTypeSupported(m)) { chosenMime = m; break; }
       }
       this.recorder = chosenMime
         ? new MediaRecorder(this.recordDest.stream, { mimeType: chosenMime })
         : new MediaRecorder(this.recordDest.stream);
-
       this.recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) this.recordChunks.push(ev.data);
       };
@@ -650,10 +785,7 @@
 
     stopRecording() {
       return new Promise((resolve) => {
-        if (!this.recorder || !this.isRecording) {
-          resolve(null);
-          return;
-        }
+        if (!this.recorder || !this.isRecording) { resolve(null); return; }
         this.recorder.onstop = () => {
           const type = this.recorder.mimeType || 'audio/webm';
           const blob = new Blob(this.recordChunks, { type });
@@ -679,38 +811,19 @@
       return Math.sqrt(sum / arr.length);
     }
 
-    getMasterSpectrum() {
-      if (!this.masterAnalyser) return null;
-      const arr = new Uint8Array(this.masterAnalyser.frequencyBinCount);
-      this.masterAnalyser.getByteFrequencyData(arr);
-      return arr;
-    }
-
     createDeckBus() {
       const ctx = this.ensureContext();
       const input = ctx.createGain();
       const low = ctx.createBiquadFilter();
-      low.type = 'lowshelf';
-      low.frequency.value = 180;
+      low.type = 'lowshelf'; low.frequency.value = 180;
       const mid = ctx.createBiquadFilter();
-      mid.type = 'peaking';
-      mid.frequency.value = 950;
-      mid.Q.value = 1.0;
+      mid.type = 'peaking'; mid.frequency.value = 950; mid.Q.value = 1.0;
       const high = ctx.createBiquadFilter();
-      high.type = 'highshelf';
-      high.frequency.value = 3200;
-      const fader = ctx.createGain();
-      fader.gain.value = 0.85;
-      const xfader = ctx.createGain();
-      xfader.gain.value = 1.0;
-
-      input.connect(low);
-      low.connect(mid);
-      mid.connect(high);
-      high.connect(fader);
-      fader.connect(xfader);
-      xfader.connect(this.compressor);
-
+      high.type = 'highshelf'; high.frequency.value = 3200;
+      const fader = ctx.createGain(); fader.gain.value = 0.72;
+      const xfader = ctx.createGain(); xfader.gain.value = 1.0;
+      input.connect(low); low.connect(mid); mid.connect(high);
+      high.connect(fader); fader.connect(xfader); xfader.connect(this.compressor);
       return { input, low, mid, high, fader, xfader };
     }
   }
@@ -718,6 +831,8 @@
   root.FartDJ = root.FartDJ || {};
   root.FartDJ.ROLES = ROLES;
   root.FartDJ.getWetnessInfo = getWetnessInfo;
+  root.FartDJ.computeTemplateMatch = computeTemplateMatch;
+  root.FartDJ.interpolateParams = interpolateParams;
   root.FartDJ.FartSynthEngine = FartSynthEngine;
   root.FartDJ.interpolateCurve = interpolateCurve;
 })(typeof window !== 'undefined' ? window : globalThis);

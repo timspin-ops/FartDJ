@@ -6,10 +6,10 @@
 (function () {
   'use strict';
 
-  const { ROLES, getWetnessInfo, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS, interpolateCurve } = window.FartDJ;
+  const { ROLES, getWetnessInfo, computeTemplateMatch, interpolateParams, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS, interpolateCurve } = window.FartDJ;
 
-  const STORAGE_KEY_INST = 'fartdj_instruments_v1';
-  const STORAGE_KEY_TRK = 'fartdj_tracks_v1';
+  const STORAGE_KEY_INST = 'fartdj_instruments_v2';
+  const STORAGE_KEY_TRK = 'fartdj_tracks_v2';
 
   const engine = new FartSynthEngine();
 
@@ -17,6 +17,10 @@
     tab: 'mold',
     wizStep: 1,
     moldMode: 'envelope', // 'envelope' | 'pitch'
+    showTemplate: true,
+    morphActive: false,
+    morphOverrideParams: null,
+    morphStepLabel: null,
     manifest: [],
     instruments: loadStored(STORAGE_KEY_INST, DEFAULT_INSTRUMENTS),
     tracks: loadStored(STORAGE_KEY_TRK, DEFAULT_TRACKS),
@@ -310,8 +314,12 @@
     $('val-pitch').textContent = `${p.pitch >= 0 ? '+' : ''}${p.pitch ?? 0} st`;
     $('rng-decay').value = p.decay ?? 0.25;
     $('val-decay').textContent = `${Number(p.decay ?? 0.25).toFixed(2)} s`;
-    $('rng-body').value = p.bodyBoost ?? 0.3;
-    $('val-body').textContent = `${Math.round((p.bodyBoost ?? 0.3) * 100)}%`;
+    $('rng-squeeze').value = p.squeeze ?? 0.3;
+    $('val-squeeze').textContent = `${Math.round((p.squeeze ?? 0.3) * 100)}%`;
+    $('rng-osc').value = p.oscillations ?? 0.5;
+    $('val-osc').textContent = `${Math.round((p.oscillations ?? 0.5) * 100)}%`;
+    $('rng-body').value = p.bodyBoost ?? 0.25;
+    $('val-body').textContent = `${Math.round((p.bodyBoost ?? 0.25) * 100)}%`;
     $('rng-crackle').value = p.crackle ?? 0.1;
     $('val-crackle').textContent = `${Math.round((p.crackle ?? 0.1) * 100)}%`;
     $('rng-filter').value = p.filterFreq ?? 800;
@@ -349,9 +357,61 @@
       toast(`Raw: ${inst.sampleName}`);
     });
 
+    $('btn-toggle-template').addEventListener('click', (e) => {
+      state.showTemplate = !state.showTemplate;
+      e.currentTarget.classList.toggle('is-active', state.showTemplate);
+      drawMoldCanvas();
+    });
+
+    $('btn-morph-demo').addEventListener('click', runMorphDemo);
+
+    $('btn-squeeze-tight').addEventListener('click', async () => {
+      const inst = getInst(state.activeInstId);
+      inst.params.squeeze = Math.min(1, (inst.params.squeeze ?? 0.3) + 0.22);
+      const span = (inst.params.trimEnd ?? 1) - (inst.params.trimStart ?? 0);
+      if (span > 0.28) inst.params.trimEnd = Math.max((inst.params.trimStart ?? 0) + 0.22, (inst.params.trimEnd ?? 1) - 0.14);
+      inst.params.decay = Math.max(0.08, (inst.params.decay ?? 0.3) * 0.78);
+      syncMoldSliders();
+      drawMoldCanvas();
+      persist();
+      await engine.playInstrument(inst, { rawBuffer: state.activeRawBuffer || undefined });
+      toast(`Squeezed tight! (${Math.round(inst.params.squeeze * 100)}%)`);
+    });
+
+    $('btn-keep-osc').addEventListener('click', async (e) => {
+      const inst = getInst(state.activeInstId);
+      const next = (inst.params.oscillations ?? 0.5) > 0.72 ? 0.28 : 0.90;
+      inst.params.oscillations = next;
+      e.currentTarget.classList.toggle('is-on-toggle', next > 0.72);
+      syncMoldSliders();
+      drawMoldCanvas();
+      persist();
+      await engine.playInstrument(inst, { rawBuffer: state.activeRawBuffer || undefined });
+      toast(next > 0.72 ? 'Oscillations boosted!' : 'Oscillations smoothed');
+    });
+
+    $('btn-autofit-tpl').addEventListener('click', async () => {
+      const inst = getInst(state.activeInstId);
+      const role = ROLES[inst.role] || ROLES.kick;
+      inst.params.envelope = clone(role.targetCurve);
+      inst.params.pitchCurve = clone(role.targetPitch);
+      inst.params.trimStart = role.defaults.trimStart;
+      inst.params.trimEnd = role.defaults.trimEnd;
+      inst.params.decay = role.defaults.decay;
+      inst.params.squeeze = role.defaults.squeeze;
+      inst.params.oscillations = role.defaults.oscillations;
+      syncMoldSliders();
+      drawMoldCanvas();
+      persist();
+      await engine.playInstrument(inst, { rawBuffer: state.activeRawBuffer || undefined });
+      toast(`Auto-fit to ${role.label} template!`);
+    });
+
     const sliderMap = [
       ['rng-pitch', 'pitch', 'val-pitch', (v) => `${v >= 0 ? '+' : ''}${Math.round(v)} st`],
       ['rng-decay', 'decay', 'val-decay', (v) => `${Number(v).toFixed(2)} s`],
+      ['rng-squeeze', 'squeeze', 'val-squeeze', (v) => `${Math.round(v * 100)}%`],
+      ['rng-osc', 'oscillations', 'val-osc', (v) => `${Math.round(v * 100)}%`],
       ['rng-body', 'bodyBoost', 'val-body', (v) => `${Math.round(v * 100)}%`],
       ['rng-crackle', 'crackle', 'val-crackle', (v) => `${Math.round(v * 100)}%`],
       ['rng-filter', 'filterFreq', 'val-filter', (v) => `${Math.round(v)} Hz`],
@@ -401,6 +461,45 @@
     });
   }
 
+  async function runMorphDemo() {
+    if (state.morphActive) return;
+    state.morphActive = true;
+    const btn = $('btn-morph-demo');
+    const statusEl = $('morph-status-line');
+    const inst = getInst(state.activeInstId);
+    const role = ROLES[inst.role] || ROLES.kick;
+    btn.disabled = true;
+
+    const steps = [
+      { t: 0.00, label: 'Step 1/5 — 0% Raw Fart (untouched specimen)' },
+      { t: 0.25, label: 'Step 2/5 — 25% Trimmed & lightly shaped' },
+      { t: 0.50, label: 'Step 3/5 — 50% Pitch curve & filter engaging' },
+      { t: 0.75, label: 'Step 4/5 — 75% Squeezed, wet & punchy' },
+      { t: 1.00, label: `Step 5/5 — 100% Pure ${role.label}!` },
+    ];
+
+    try {
+      const rawBuf = state.activeRawBuffer || (await engine.loadSampleBuffer(inst.sampleFilename));
+      for (let i = 0; i < steps.length; i++) {
+        const st = steps[i];
+        const morphed = interpolateParams(inst.params, st.t);
+        state.morphOverrideParams = morphed;
+        state.morphStepLabel = `${Math.round(st.t * 100)}% → ${role.short}`;
+        statusEl.textContent = st.label;
+        drawMoldCanvas();
+        await engine.playInstrument(inst, { rawBuffer: rawBuf, paramsOverride: morphed });
+        await new Promise((res) => setTimeout(res, 920));
+      }
+    } finally {
+      state.morphOverrideParams = null;
+      state.morphStepLabel = null;
+      state.morphActive = false;
+      btn.disabled = false;
+      statusEl.innerHTML = 'Drag the <b>green S/E bars</b> to trim • Drag the <b>5 round nodes</b> into the dashed <b>2D template</b> to sculpt dynamics';
+      drawMoldCanvas();
+    }
+  }
+
   /* ================================================================
      INTERACTIVE FINGER-TOUCH WAVEFORM MOLD CANVAS
   ================================================================ */
@@ -412,8 +511,16 @@
     const h = canvas.height;
     const midY = h / 2;
     const inst = getInst(state.activeInstId);
-    const p = inst.params;
+    const p = state.morphOverrideParams || inst.params;
     const role = ROLES[inst.role] || ROLES.kick;
+
+    // Update Template Match % badge
+    const match = computeTemplateMatch(p, inst.role);
+    const badge = $('mold-match-badge');
+    if (badge) {
+      badge.textContent = `Template Match: ${match}%`;
+      badge.style.color = match >= 80 ? '#22C55E' : match >= 55 ? '#FACC15' : '#FB7185';
+    }
 
     ctx.clearRect(0, 0, w, h);
 
@@ -454,6 +561,44 @@
         ctx.fillRect(tx0 + i * bw, midY - bh, Math.max(1.5, bw - 1.2), bh * 2);
       }
       ctx.globalAlpha = 1;
+    }
+
+    // 2b. 2D TARGET DYNAMIC TEMPLATE OVERLAY (shows exact envelope silhouette & zones to match!)
+    if (state.showTemplate && role.targetCurve) {
+      const tCur = state.moldMode === 'envelope' ? role.targetCurve : role.targetPitch;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      tCur.forEach((v, i) => {
+        const nx = tx0 + (i / (tCur.length - 1)) * Math.max(12, tx1 - tx0);
+        const ny = state.moldMode === 'envelope'
+          ? h - 22 - clamp01(v) * (h - 46)
+          : midY - Math.max(-1, Math.min(1, v)) * (h * 0.38);
+        if (i === 0) ctx.moveTo(nx, ny); else ctx.lineTo(nx, ny);
+      });
+      ctx.stroke();
+      if (state.moldMode === 'envelope') {
+        ctx.lineTo(tx1, h - 22);
+        ctx.lineTo(tx0, h - 22);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.setLineDash([]);
+
+      // Zone labels (SNAP / THUMP / OSCILLATIONS / TAIL)
+      if (Array.isArray(role.zones)) {
+        ctx.fillStyle = 'rgba(255,255,255,0.68)';
+        ctx.font = '800 10px Plus Jakarta Sans, sans-serif';
+        ctx.textAlign = 'center';
+        role.zones.forEach((z) => {
+          const zx = tx0 + z.pos * Math.max(24, tx1 - tx0);
+          ctx.fillText(z.label, zx, 20);
+        });
+      }
+      ctx.restore();
     }
 
     // Shade trimmed-out regions
@@ -504,7 +649,22 @@
 
     ctx.fillStyle = color;
     ctx.font = '700 12px Plus Jakarta Sans, sans-serif';
-    ctx.fillText(isEnv ? 'VOLUME SHAPE CURVE (drag dots)' : 'PITCH BEND CURVE (drag dots)', 14, h - 10);
+    ctx.textAlign = 'left';
+    ctx.fillText(isEnv ? 'VOLUME SHAPE CURVE (drag dots into dashed template)' : 'PITCH BEND CURVE (drag dots into dashed template)', 14, h - 8);
+
+    // Live morph animation step pill overlay
+    if (state.morphStepLabel) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 2;
+      ctx.fillRect(w - 190, 10, 178, 30);
+      ctx.strokeRect(w - 190, 10, 178, 30);
+      ctx.fillStyle = '#FACC15';
+      ctx.font = '800 13px Plus Jakarta Sans, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(state.morphStepLabel, w - 101, 30);
+      ctx.textAlign = 'left';
+    }
   }
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
