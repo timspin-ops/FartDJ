@@ -6,7 +6,8 @@ on:
 jobs:
   build-and-upload:
     name: Archive & Upload FartDJ to TestFlight
-    runs-on: macos-15
+    runs-on: macos-14
+    timeout-minutes: 30
 
     steps:
       - name: Select latest Xcode
