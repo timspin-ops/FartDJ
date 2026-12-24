@@ -95,8 +95,8 @@
       id: 'inst_bass_growl',
       name: 'Swamp Sub Bass',
       role: 'bass',
-      sampleFilename: '573745__unfa__authentic-fart.flac',
-      sampleName: 'Authentic Fart',
+      sampleFilename: '558148__jixolros__medium-realpoot110.wav',
+      sampleName: 'Medium Real Poot 110',
       params: {
         trimStart: 0.0, trimEnd: 0.82,
         pitch: -9, pitchDrop: 0.22,

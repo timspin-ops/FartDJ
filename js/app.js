@@ -8,8 +8,8 @@
 
   const { ROLES, getWetnessInfo, computeTemplateMatch, interpolateParams, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS, interpolateCurve } = window.FartDJ;
 
-  const STORAGE_KEY_INST = 'fartdj_instruments_v3';
-  const STORAGE_KEY_TRK = 'fartdj_tracks_v3';
+  const STORAGE_KEY_INST = 'fartdj_instruments_v4';
+  const STORAGE_KEY_TRK = 'fartdj_tracks_v4';
 
   const engine = new FartSynthEngine();
 
@@ -35,6 +35,7 @@
     seqPlaying: false,
     seqStep: -1,
     seqTimer: null,
+    seqPage: 0, // 0 = beats 1-8, 1 = beats 9-16 on mobile
 
     // DJ Decks
     decks: {
@@ -107,6 +108,30 @@
     state.activeTrackId = state.tracks[0].id;
     state.decks.A.trackId = state.tracks[0].id;
     state.decks.B.trackId = (state.tracks[1] || state.tracks[0]).id;
+
+    // iOS Audio Unlock: unlock AudioContext + set audioSession='playback' on ANY first gesture
+    const banner = $('btn-audio-unlock-banner');
+    const syncBanner = (isRunning) => {
+      if (banner) banner.classList.toggle('is-hidden', !!isRunning);
+    };
+    engine.onAudioStateChange = syncBanner;
+    const handleUnlock = () => {
+      const ctx = engine.unlockAudio();
+      syncBanner(ctx && ctx.state === 'running');
+      // Warm/preload default kit once unlocked so iPhone pads fire instantaneously
+      if (ctx && !state._warmed) {
+        state._warmed = true;
+        state.instruments.slice(0, 8).forEach((inst) => {
+          engine.loadSampleBuffer(inst.sampleFilename).catch(() => {});
+        });
+      }
+    };
+    if (banner) banner.addEventListener('click', handleUnlock);
+    document.addEventListener('touchstart', handleUnlock, { passive: true, once: false });
+    document.addEventListener('pointerdown', handleUnlock, { passive: true, once: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) engine.setPlaybackAudioSession();
+    });
 
     bindTabs();
     bindWizard();
@@ -901,6 +926,38 @@
       syncTrackHeader();
       renderMatrix();
     });
+    $('btn-bpm-down').addEventListener('click', () => {
+      const trk = getTrack(state.activeTrackId);
+      trk.bpm = Math.max(70, (trk.bpm || 118) - 2);
+      $('rng-bpm').value = trk.bpm;
+      $('val-bpm').textContent = trk.bpm;
+      persist();
+      if (state.seqPlaying) { stopSeq(); startSeq(); }
+    });
+    $('btn-bpm-up').addEventListener('click', () => {
+      const trk = getTrack(state.activeTrackId);
+      trk.bpm = Math.min(165, (trk.bpm || 118) + 2);
+      $('rng-bpm').value = trk.bpm;
+      $('val-bpm').textContent = trk.bpm;
+      persist();
+      if (state.seqPlaying) { stopSeq(); startSeq(); }
+    });
+    $('btn-toggle-sound-drawer').addEventListener('click', () => {
+      $('tracks-sound-drawer').classList.toggle('hidden');
+      $('tracks-menu-drawer').classList.add('hidden');
+    });
+    $('btn-toggle-track-menu').addEventListener('click', () => {
+      $('tracks-menu-drawer').classList.toggle('hidden');
+      $('tracks-sound-drawer').classList.add('hidden');
+    });
+    document.querySelectorAll('.fdj-page-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.seqPage = Number(btn.dataset.page) || 0;
+        document.querySelectorAll('.fdj-page-btn').forEach((b) => b.classList.toggle('is-active', Number(b.dataset.page) === state.seqPage));
+        renderMatrix();
+      });
+    });
+
     $('btn-seq-play').addEventListener('click', toggleSeqPlay);
     $('rng-bpm').addEventListener('input', (e) => {
       const trk = getTrack(state.activeTrackId);
@@ -1120,12 +1177,14 @@
 
       for (let s = 0; s < len; s++) {
         const cell = lane.steps[s] || (lane.steps[s] = { active: false, velocity: 0.92, semi: 0 });
+        const pageHidden = len > 10 && Math.floor(s / 8) !== state.seqPage;
         const btn = document.createElement('button');
         btn.className = 'fdj-step'
           + (s % 4 === 0 ? ' is-beat-start' : '')
           + (cell.active ? ' is-active' : '')
           + (cell.active && cell.velocity > 1.05 ? ' is-accent' : '')
-          + (s === state.seqStep ? ' is-playhead' : '');
+          + (s === state.seqStep ? ' is-playhead' : '')
+          + (pageHidden ? ' is-page-hidden' : '');
         btn.dataset.step = String(s);
         if (cell.active) btn.style.background = role.color;
         btn.addEventListener('click', () => {

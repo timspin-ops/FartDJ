@@ -2,15 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>FartDJ — Acoustic Toot Studio &amp; Dual-Deck Mixer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/fartdj.css?v=5" />
+  <link rel="stylesheet" href="./css/fartdj.css?v=6" />
 </head>
 <body>
   <div class="fdj-shell">
+    <!-- iOS Audio Unlock Banner (visible until hardware audio is unlocked) -->
+    <button id="btn-audio-unlock-banner" class="fdj-audio-banner" type="button">
+      <span>🔇</span>
+      <span><b>Tap here to turn on iPhone Sound</b> (works even if silent switch is on)</span>
+    </button>
+
     <!-- Top Bar (matches Guess the Fart semi-serious lab aesthetic) -->
     <header class="fdj-topbar">
       <div class="fdj-brand">
@@ -205,52 +213,60 @@
          TAB 2: TRACKS & BEAT MATRIX (GARAGEBAND STYLE)
     ================================================================ -->
     <main id="panel-tracks" class="fdj-panel" role="tabpanel">
-      <section class="fdj-card">
+      <section class="fdj-card fdj-tracks-card">
+        <!-- Compact above-the-fold Tracks header -->
         <div class="fdj-tracks-toolbar">
-          <div class="fdj-track-pick">
-            <div class="fdj-eyebrow">Active Track</div>
-            <div class="fdj-row-inline">
-              <select id="select-track" class="fdj-select"></select>
-              <button id="btn-track-new" class="fdj-btn fdj-btn-ghost">+ New</button>
-              <button id="btn-track-dup" class="fdj-btn fdj-btn-ghost">Duplicate</button>
-              <button id="btn-track-clear" class="fdj-btn fdj-btn-danger">Clear</button>
-            </div>
+          <div class="fdj-tracks-row1">
+            <select id="select-track" class="fdj-select fdj-track-main-select" aria-label="Choose Track"></select>
+            <button id="btn-seq-play" class="fdj-btn fdj-btn-primary fdj-play-big">▶ Play</button>
           </div>
-
-          <div class="fdj-transport">
-            <button id="btn-seq-play" class="fdj-btn fdj-btn-primary">▶ Play</button>
-            <div class="fdj-bpm-box">
-              <span>BPM <b id="val-bpm">118</b></span>
-              <input id="rng-bpm" type="range" min="70" max="165" step="1" value="118" />
-            </div>
-            <div class="fdj-bpm-box">
-              <span>Swing <b id="val-swing">16%</b></span>
-              <input id="rng-swing" type="range" min="0" max="0.45" step="0.01" value="0.16" />
+          <div class="fdj-tracks-row2">
+            <div class="fdj-bpm-stepper">
+              <button id="btn-bpm-down" class="fdj-step-btn" type="button" aria-label="Slower">−</button>
+              <span class="fdj-bpm-val"><b id="val-bpm">118</b> BPM</span>
+              <button id="btn-bpm-up" class="fdj-step-btn" type="button" aria-label="Faster">+</button>
+              <input id="rng-bpm" type="range" min="70" max="165" step="1" value="118" class="fdj-hide-mobile" />
             </div>
             <div class="fdj-pill-group">
-              <button class="fdj-len-btn" data-len="8">8 Beat</button>
-              <button class="fdj-len-btn is-active" data-len="16">16 Beat</button>
+              <button class="fdj-len-btn" data-len="8">8</button>
+              <button class="fdj-len-btn is-active" data-len="16">16</button>
             </div>
+            <button id="btn-toggle-sound-drawer" class="fdj-btn fdj-btn-info" type="button">+ Sound</button>
+            <button id="btn-toggle-track-menu" class="fdj-btn fdj-btn-ghost" type="button">⋯</button>
+          </div>
+          <!-- Mobile Page Switcher for 16-beat tracks (big thumb pads!) -->
+          <div id="tracks-page-bar" class="fdj-page-bar">
+            <button class="fdj-page-btn is-active" data-page="0" type="button">Beats 1–8</button>
+            <button class="fdj-page-btn" data-page="1" type="button">Beats 9–16</button>
           </div>
         </div>
 
-        <div class="fdj-send-bar">
-          <span class="fdj-muted">Drag any molded instrument below onto a lane (or tap <b>+</b>) to build your groove:</span>
-          <div class="fdj-row-inline">
-            <button id="btn-send-deck-a" class="fdj-btn fdj-btn-info">Send to Deck A</button>
-            <button id="btn-send-deck-b" class="fdj-btn fdj-btn-purple">Send to Deck B</button>
+        <!-- Collapsible Track Actions Menu -->
+        <div id="tracks-menu-drawer" class="fdj-drawer hidden">
+          <div class="fdj-drawer-grid">
+            <button id="btn-track-new" class="fdj-btn fdj-btn-ghost">+ New Track</button>
+            <button id="btn-track-dup" class="fdj-btn fdj-btn-ghost">Duplicate</button>
+            <button id="btn-track-clear" class="fdj-btn fdj-btn-danger">Clear Steps</button>
+            <button id="btn-send-deck-a" class="fdj-btn fdj-btn-info">→ Deck A</button>
+            <button id="btn-send-deck-b" class="fdj-btn fdj-btn-purple">→ Deck B</button>
+          </div>
+          <label class="fdj-slider-row" style="margin-top:8px;">
+            <span>Swing Groove <b id="val-swing">16%</b></span>
+            <input id="rng-swing" type="range" min="0" max="0.45" step="0.01" value="0.16" />
+          </label>
+        </div>
+
+        <!-- Collapsible Sound / Raw Fart Drawer (keeps Matrix immediately visible!) -->
+        <div id="tracks-sound-drawer" class="fdj-drawer hidden">
+          <div class="fdj-drawer-title">Tap a molded instrument to add it to this track:</div>
+          <div id="tracks-palette" class="fdj-inst-palette"></div>
+          <div class="fdj-raw-add-row">
+            <select id="select-raw-track-sample" class="fdj-select" aria-label="Choose raw fart sample"></select>
+            <button id="btn-add-raw-lane" class="fdj-btn fdj-btn-primary">+ Add Raw Fart</button>
           </div>
         </div>
 
-        <!-- Draggable Instrument Tray + Add Raw Fart -->
-        <div id="tracks-palette" class="fdj-inst-palette"></div>
-        <div class="fdj-raw-add-row">
-          <span class="fdj-muted fdj-small">Or add an untouched raw fart sample:</span>
-          <select id="select-raw-track-sample" class="fdj-select fdj-select-sm"></select>
-          <button id="btn-add-raw-lane" class="fdj-btn fdj-btn-ghost">+ Add Raw Fart</button>
-        </div>
-
-        <!-- Matrix Grid -->
+        <!-- Matrix Grid (IMMEDIATELY visible on iPhone!) -->
         <div class="fdj-matrix-scroll">
           <div id="seq-matrix" class="fdj-matrix"></div>
         </div>
@@ -368,8 +384,8 @@
     </main>
   </div>
 
-  <script src="./js/fartSynth.js?v=5"></script>
-  <script src="./js/presets.js?v=5"></script>
-  <script src="./js/app.js?v=5"></script>
+  <script src="./js/fartSynth.js?v=6"></script>
+  <script src="./js/presets.js?v=6"></script>
+  <script src="./js/app.js?v=6"></script>
 </body>
 </html>

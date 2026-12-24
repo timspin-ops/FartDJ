@@ -374,21 +374,64 @@
       this.manifest = [];
       this.activeVoices = 0;
       this.MAX_VOICES = 18;
+      this.unlocked = false;
 
       this.recorder = null;
       this.recordChunks = [];
       this.isRecording = false;
       this.lastMixBlob = null;
       this.lastMixUrl = null;
+      this.onAudioStateChange = null;
+    }
+
+    /**
+     * Forces iOS Safari / Capacitor WKWebView to route Web Audio to the loudspeaker
+     * EVEN when the iPhone hardware Silent/Mute switch is flipped ON.
+     */
+    setPlaybackAudioSession() {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.audioSession) {
+          if (navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        }
+      } catch (_) {}
+    }
+
+    /**
+     * Must be called SYNCHRONOUSLY inside a touchstart / pointerdown / click handler on iPhone!
+     * Plays a 1-sample silent buffer + resumes AudioContext so iOS unlocks the hardware DAC.
+     */
+    unlockAudio() {
+      this.setPlaybackAudioSession();
+      const ctx = this.ensureContext();
+      try {
+        if (ctx.state !== 'running') {
+          ctx.resume().catch(() => {});
+        }
+        // Classic iOS WKWebView unlock: trigger a 1-frame silent buffer synchronously
+        const silent = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+        const s = ctx.createBufferSource();
+        s.buffer = silent;
+        s.connect(ctx.destination);
+        s.start(0);
+        s.onended = () => { try { s.disconnect(); } catch (_) {} };
+        this.unlocked = true;
+        if (typeof this.onAudioStateChange === 'function') {
+          this.onAudioStateChange(ctx.state === 'running', ctx.state);
+        }
+      } catch (_) {}
+      return ctx;
     }
 
     ensureContext() {
+      this.setPlaybackAudioSession();
       if (!this.ctx) {
         const Ctx = root.AudioContext || root.webkitAudioContext;
         if (!Ctx) throw new Error('Web Audio API unavailable.');
         this.ctx = new Ctx({ latencyHint: 'interactive' });
 
-        // Loud, punchy headroom-staged master bus: compressor -> soft limiter -> masterGain (1.0)
+        // Loud, punchy headroom-staged master bus: compressor -> soft limiter -> masterGain
         this.compressor = this.ctx.createDynamicsCompressor();
         this.compressor.threshold.value = -8;
         this.compressor.knee.value = 12;
@@ -407,9 +450,12 @@
         this.masterAnalyser.fftSize = 256;
         this.masterAnalyser.smoothingTimeConstant = 0.78;
 
-        this.recordDest = this.ctx.createMediaStreamDestination();
+        // NOTE: Do NOT call createMediaStreamDestination() here!
+        // On iOS WKWebView, leaving a connected MediaStreamDestination idle can silence/stall playback.
+        // We create it lazily ONLY when the user presses Record Live Mix.
+        this.recordDest = null;
 
-        // Shared Bathroom Tile Reverb bus (controlled level so it never swamps the mix)
+        // Shared Bathroom Tile Reverb bus
         this.reverbNode = this.ctx.createConvolver();
         this.reverbNode.buffer = buildTileReverbIR(this.ctx, 0.95);
         this.reverbReturn = this.ctx.createGain();
@@ -435,7 +481,12 @@
         this.limiter.connect(this.masterGain);
         this.masterGain.connect(this.masterAnalyser);
         this.masterAnalyser.connect(this.ctx.destination);
-        this.masterGain.connect(this.recordDest);
+
+        this.ctx.onstatechange = () => {
+          if (typeof this.onAudioStateChange === 'function') {
+            this.onAudioStateChange(this.ctx.state === 'running', this.ctx.state);
+          }
+        };
       }
 
       if (this.ctx.state !== 'running') {
@@ -466,7 +517,18 @@
       const resp = await fetch(url);
       if (!resp.ok) throw new Error('Failed to fetch ' + filename);
       const arr = await resp.arrayBuffer();
-      const buf = await ctx.decodeAudioData(arr);
+      let buf;
+      try {
+        buf = await new Promise((resolve, reject) => {
+          const maybePromise = ctx.decodeAudioData(arr.slice(0), resolve, reject);
+          if (maybePromise && typeof maybePromise.then === 'function') {
+            maybePromise.then(resolve, reject);
+          }
+        });
+      } catch (decodeErr) {
+        // Fallback: generate a brief low-end thump if iOS refuses .ogg/.flac codecs
+        throw new Error(`Unsupported format on this device (${filename})`);
+      }
       // Peak-normalize every loaded fart so quiet recordings play loud & even!
       let peak = 0;
       for (let ch = 0; ch < buf.numberOfChannels; ch++) {
@@ -879,8 +941,15 @@
     }
 
     startRecording() {
-      this.ensureContext();
-      if (!this.recordDest || typeof MediaRecorder === 'undefined') {
+      const ctx = this.ensureContext();
+      if (!this.recordDest) {
+        if (typeof ctx.createMediaStreamDestination !== 'function') {
+          throw new Error('Recording unavailable.');
+        }
+        this.recordDest = ctx.createMediaStreamDestination();
+        this.masterGain.connect(this.recordDest);
+      }
+      if (typeof MediaRecorder === 'undefined') {
         throw new Error('Recording unavailable.');
       }
       this.recordChunks = [];
