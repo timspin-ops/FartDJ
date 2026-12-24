@@ -6,7 +6,7 @@ on:
 jobs:
   build-and-upload:
     name: Archive & Upload FartDJ to TestFlight
-    runs-on: xcode-27
+    runs-on: macos-15
 
     steps:
       - name: Select latest Xcode
