@@ -35,13 +35,35 @@ jobs:
           fi
           npx cap sync ios
 
-      - name: Write App Store Connect API Key (.p8)
+      - name: Write & normalize App Store Connect API Key (.p8)
         env:
           ASC_PRIVATE_KEY_P8: ${{ secrets.ASC_PRIVATE_KEY_P8 }}
         run: |
           mkdir -p "$RUNNER_TEMP/asc"
-          printf "%s\n" "$ASC_PRIVATE_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey.p8"
-          chmod 600 "$RUNNER_TEMP/asc/AuthKey.p8"
+          python3 - <<'PY'
+          import os, re, sys, textwrap
+          raw = os.environ.get("ASC_PRIVATE_KEY_P8", "")
+          # Strip BOM, CRLF, and surrounding whitespace
+          raw = raw.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").strip()
+          if not raw:
+              print("ERROR: ASC_PRIVATE_KEY_P8 secret is empty!", file=sys.stderr)
+              sys.exit(1)
+          # Extract base64 body whether single-line, multi-line, or with/without headers
+          body = re.sub(r"-----BEGIN [^-]+-----", "", raw)
+          body = re.sub(r"-----END [^-]+-----", "", body)
+          body = re.sub(r"\s+", "", body)
+          if not body:
+              print("ERROR: ASC_PRIVATE_KEY_P8 has no base64 key body!", file=sys.stderr)
+              sys.exit(1)
+          wrapped = "\n".join(textwrap.wrap(body, 64))
+          pem = f"-----BEGIN PRIVATE KEY-----\n{wrapped}\n-----END PRIVATE KEY-----\n"
+          out = os.path.join(os.environ["RUNNER_TEMP"], "asc", "AuthKey.p8")
+          with open(out, "w", encoding="ascii", newline="\n") as f:
+              f.write(pem)
+          os.chmod(out, 0o600)
+          print(f"Wrote normalized PEM: {len(pem.splitlines())} lines, {len(body)} base64 chars")
+          PY
+          openssl pkey -in "$RUNNER_TEMP/asc/AuthKey.p8" -noout -check && echo "PEM verified OK by OpenSSL"
 
       - name: Create ExportOptions.plist
         env:
