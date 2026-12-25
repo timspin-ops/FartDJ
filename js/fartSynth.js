@@ -181,6 +181,33 @@
   }
 
   /**
+   * Auto-trims dead leading/trailing silence from raw recordings so EVERY fart starts
+   * immediately on the real burst (fixes Kick/Snare/Hat baking to 0.002 dead silence!).
+   */
+  function findActiveBounds(data, sr) {
+    let peak = 0;
+    for (let i = 0; i < data.length; i++) {
+      const a = Math.abs(data[i]);
+      if (a > peak) peak = a;
+    }
+    if (peak < 0.005) return { start: 0, end: data.length, peak };
+    const startThr = peak * 0.08;
+    const endThr = peak * 0.04;
+    let start = 0;
+    while (start < data.length && Math.abs(data[start]) < startThr) start++;
+    let end = data.length - 1;
+    while (end > start && Math.abs(data[end]) < endThr) end--;
+    // Small musical pad so we never clip the initial flap transient
+    start = Math.max(0, start - Math.floor(0.008 * sr));
+    end = Math.min(data.length, end + Math.floor(0.025 * sr));
+    if (end - start < Math.floor(0.05 * sr)) {
+      start = 0;
+      end = data.length;
+    }
+    return { start, end, peak };
+  }
+
+  /**
    * Pure-JS monophonic DSP baker: turns ANY raw fart buffer + mold params
    * into a crisp, loud, non-quacky, crash-proof single AudioBuffer!
    * Costs ZERO ongoing AudioNodes at playback time.
@@ -191,8 +218,19 @@
     const total = rawData.length;
     const p = params || {};
 
-    const s0 = Math.floor(clamp(p.trimStart || 0, 0, 0.90) * total);
-    const s1 = Math.max(s0 + 256, Math.floor(clamp(p.trimEnd != null ? p.trimEnd : 1, 0.10, 1.0) * total));
+    let s0 = Math.floor(clamp(p.trimStart || 0, 0, 0.90) * total);
+    let s1 = Math.max(s0 + 256, Math.floor(clamp(p.trimEnd != null ? p.trimEnd : 1, 0.10, 1.0) * total));
+    // Safety guard: if user's trim window caught only silence, fall back to the active fart core!
+    let slicePeak = 0;
+    for (let i = s0; i < s1; i++) {
+      const a = Math.abs(rawData[i]);
+      if (a > slicePeak) slicePeak = a;
+    }
+    if (slicePeak < 0.06) {
+      const b = findActiveBounds(rawData, sr);
+      s0 = b.start;
+      s1 = Math.max(s0 + 256, b.end);
+    }
     const sliceLen = s1 - s0;
 
     const stretch = clamp(p.stretch != null ? p.stretch : 1.0, 0.45, 2.2);
@@ -404,22 +442,23 @@
         if (p && typeof p.then === 'function') p.then(resolve, reject);
       });
 
-      // Downmix to compact MONO buffer (halves memory on iPhone!) & normalize peak
-      const len = Math.min(decoded.length, Math.floor(decoded.sampleRate * 3.0));
-      const mono = ctx.createBuffer(1, len, decoded.sampleRate);
-      const dst = mono.getChannelData(0);
+      // Downmix to compact MONO buffer, AUTO-TRIM dead silence, & normalize peak!
+      const rawLen = decoded.length;
       const chCount = decoded.numberOfChannels || 1;
-      let peak = 0.001;
-      for (let i = 0; i < len; i++) {
+      const temp = new Float32Array(rawLen);
+      for (let i = 0; i < rawLen; i++) {
         let sum = 0;
         for (let ch = 0; ch < chCount; ch++) sum += decoded.getChannelData(ch)[i];
-        const v = sum / chCount;
-        dst[i] = v;
-        const a = Math.abs(v);
-        if (a > peak) peak = a;
+        temp[i] = sum / chCount;
       }
-      const norm = 0.94 / peak;
-      for (let i = 0; i < len; i++) dst[i] *= norm;
+      const bounds = findActiveBounds(temp, decoded.sampleRate);
+      const activeLen = Math.min(bounds.end - bounds.start, Math.floor(decoded.sampleRate * 3.0));
+      const mono = ctx.createBuffer(1, Math.max(512, activeLen), decoded.sampleRate);
+      const dst = mono.getChannelData(0);
+      const norm = bounds.peak > 0.001 ? 0.94 / bounds.peak : 1;
+      for (let i = 0; i < activeLen; i++) {
+        dst[i] = temp[bounds.start + i] * norm;
+      }
 
       this.rawBuffers.set(filename, mono);
       return mono;

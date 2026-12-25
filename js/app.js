@@ -63,6 +63,23 @@
   function getInst(id) { return state.instruments.find((i) => i.id === id) || state.instruments[0]; }
   function getTrack(id) { return state.tracks.find((t) => t.id === id) || state.tracks[0]; }
 
+  function fitCanvasDPR(canvas) {
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(20, Math.round(rect.width));
+    const h = Math.max(20, Math.round(rect.height));
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const bw = Math.round(w * dpr);
+    const bh = Math.round(h * dpr);
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, W: w, H: h };
+  }
+
   function updateAudioPill(ok, label) {
     const el = $('audio-pill');
     if (el) el.textContent = ok ? 'ON' : (label ? label.slice(0, 4).toUpperCase() : 'TAP');
@@ -95,6 +112,14 @@
       if (!document.hidden) engine.setPlaybackAudioSession();
     });
 
+    // Re-fit Retina canvases cleanly on rotation or window resize (zero stretching/blur!)
+    const handleResize = () => {
+      if (state.tab === 'mold') { drawMoldScope(); drawWetnessDial(); }
+      if (state.tab === 'dj') { drawVinyl('A'); drawVinyl('B'); }
+    };
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
+
     bindNav();
     bindMold();
     bindMoldCanvas();
@@ -123,13 +148,19 @@
   }
 
   async function preloadDefaultKit() {
+    let ok = 0;
+    let fail = 0;
     await Promise.all(state.instruments.map(async (inst) => {
       try {
         await engine.loadSampleBuffer(inst.sampleFilename);
         engine.bakeInstrument(inst);
-      } catch (_) {}
+        ok++;
+      } catch (e) {
+        fail++;
+        engine.lastError = String((e && e.message) || e);
+      }
     }));
-    updateAudioPill(true, 'ON');
+    updateAudioPill(ok > 0, fail > 0 ? `${ok}/${ok + fail}` : 'ON');
     drawMoldScope();
   }
 
@@ -327,26 +358,33 @@
 
   function drawMoldScope() {
     const canvas = $('canvas-mold');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height, mid = H / 2;
+    const fit = fitCanvasDPR(canvas);
+    if (!fit) return;
+    const { ctx, W, H } = fit;
+    const mid = H / 2;
     const inst = getInst(state.activeInstId);
     const role = ROLES[inst.role] || ROLES.kick;
     const p = inst.params;
 
     ctx.clearRect(0, 0, W, H);
 
-    // Sci-fi radial radar background (NOT an Excel chart!)
-    const bg = ctx.createRadialGradient(W / 2, mid, 10, W / 2, mid, W * 0.55);
-    bg.addColorStop(0, 'rgba(34,197,94,0.10)');
-    bg.addColorStop(1, 'rgba(4,9,20,1)');
-    ctx.fillStyle = bg;
+    // Crisp precision oscilloscope background (no blurry stretched gradients)
+    ctx.fillStyle = '#050A14';
     ctx.fillRect(0, 0, W, H);
 
-    // Soft center horizon line
-    ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+    // Razor-sharp subtle graticule ticks (1px aligned)
+    ctx.strokeStyle = 'rgba(56,189,248,0.09)';
     ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(W, mid); ctx.stroke();
+    for (let i = 1; i < 8; i++) {
+      const gx = Math.round((W / 8) * i) + 0.5;
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+    }
+    for (let j = 1; j < 4; j++) {
+      const gy = Math.round((H / 4) * j) + 0.5;
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(56,189,248,0.28)';
+    ctx.beginPath(); ctx.moveTo(0, Math.round(mid) + 0.5); ctx.lineTo(W, Math.round(mid) + 0.5); ctx.stroke();
 
     // Update HUD labels
     const match = computeTemplateMatch(p, inst.role);
@@ -355,62 +393,81 @@
     $('mold-match-badge').textContent = `${match}%`;
     $('mold-match-badge').style.color = match >= 80 ? '#22C55E' : match >= 55 ? '#FACC15' : '#FB7185';
 
-    // Target instrument holographic waveform silhouette
-    const tgt = engine.getTargetInstrumentPeaks(inst.role, 110);
-    const bw = W / tgt.length;
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    // Target instrument crisp silhouette behind your fart
+    const tgt = engine.getTargetInstrumentPeaks(inst.role, 120);
+    const padX = 12;
+    const plotW = Math.max(40, W - padX * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
     for (let i = 0; i < tgt.length; i++) {
-      const bh = tgt[i] * H * 0.40;
-      ctx.fillRect(i * bw, mid - bh, Math.max(1.5, bw - 2), bh * 2);
+      const x = padX + (i / (tgt.length - 1)) * plotW;
+      const bh = tgt[i] * H * 0.36;
+      if (i === 0) ctx.moveTo(x, mid - bh); else ctx.lineTo(x, mid - bh);
     }
+    for (let i = tgt.length - 1; i >= 0; i--) {
+      const x = padX + (i / (tgt.length - 1)) * plotW;
+      const bh = tgt[i] * H * 0.36;
+      ctx.lineTo(x, mid + bh);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fill();
+    ctx.stroke();
 
-    // Actual BAKED glowing fart waveform!
+    // Crisp Retina-sharp real baked fart waveform bars (1.5px clean, NO blur!)
     const baked = state.morphPeaks || (engine.getBakedEntry(inst) && engine.getBakedEntry(inst).peaks);
     if (baked) {
-      ctx.save();
-      ctx.shadowColor = role.color;
-      ctx.shadowBlur = 12;
+      const step = plotW / baked.length;
+      const barW = Math.max(1, Math.min(3, step * 0.65));
       ctx.fillStyle = role.color;
-      const mbw = W / baked.length;
       for (let i = 0; i < baked.length; i++) {
-        const bh = Math.max(2, baked[i] * H * 0.40);
-        ctx.fillRect(i * mbw, mid - bh, Math.max(2, mbw - 1.5), bh * 2);
+        const x = padX + i * step;
+        const bh = Math.max(1.5, baked[i] * H * 0.36);
+        ctx.fillRect(x, mid - bh, barW, bh * 2);
       }
-      ctx.restore();
     }
 
-    // Draggable glowing curve (Envelope or Pitch)
+    // Crisp draggable curve (Envelope or Pitch) — thin vector stroke + sharp nodes
     const isEnv = state.moldMode === 'envelope';
     const cur = isEnv ? (p.envelope || [1, 0.5, 0.2, 0.05, 0]) : (p.pitchCurve || [0, 0, 0, 0, 0]);
     const cCol = isEnv ? '#FACC15' : '#38BDF8';
-    ctx.save();
-    ctx.shadowColor = cCol; ctx.shadowBlur = 10;
-    ctx.strokeStyle = cCol; ctx.lineWidth = 3;
+    const nodeX = (i) => padX + 8 + (i / (cur.length - 1)) * Math.max(20, plotW - 16);
+    const nodeY = (v) => isEnv ? H - 18 - clamp01(v) * (H - 44) : mid - Math.max(-1, Math.min(1, v)) * (H * 0.34);
+
+    ctx.strokeStyle = cCol;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     cur.forEach((v, i) => {
-      const x = 22 + (i / (cur.length - 1)) * (W - 44);
-      const y = isEnv ? H - 24 - clamp01(v) * (H - 54) : mid - Math.max(-1, Math.min(1, v)) * (H * 0.36);
+      const x = nodeX(i), y = nodeY(v);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
     ctx.stroke();
+
     cur.forEach((v, i) => {
-      const x = 22 + (i / (cur.length - 1)) * (W - 44);
-      const y = isEnv ? H - 24 - clamp01(v) * (H - 54) : mid - Math.max(-1, Math.min(1, v)) * (H * 0.36);
-      ctx.fillStyle = '#070C17'; ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const x = nodeX(i), y = nodeY(v);
+      ctx.fillStyle = '#070C17';
+      ctx.strokeStyle = cCol;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = cCol;
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
     });
-    ctx.restore();
 
     // Morph playhead
     if (state.morphPlayhead >= 0) {
-      const px = state.morphPlayhead * W;
-      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
+      const px = padX + state.morphPlayhead * plotW;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke();
     }
     if (state.morphLabel) {
-      ctx.fillStyle = 'rgba(7,12,23,0.88)';
-      ctx.fillRect(W / 2 - 70, H - 38, 140, 28);
-      ctx.fillStyle = '#FACC15'; ctx.font = '800 13px Plus Jakarta Sans, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(state.morphLabel, W / 2, H - 19);
+      ctx.fillStyle = 'rgba(7,12,23,0.90)';
+      ctx.fillRect(W / 2 - 58, H - 28, 116, 22);
+      ctx.fillStyle = '#FACC15';
+      ctx.font = '800 11px Plus Jakarta Sans, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(state.morphLabel, W / 2, H - 13);
     }
   }
 
@@ -419,7 +476,7 @@
     let dragIdx = -1;
     function pos(e) {
       const r = canvas.getBoundingClientRect();
-      return { x: ((e.clientX - r.left) / r.width) * canvas.width, y: ((e.clientY - r.top) / r.height) * canvas.height };
+      return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
     }
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
@@ -428,7 +485,7 @@
       const cur = state.moldMode === 'envelope' ? inst.params.envelope : inst.params.pitchCurve;
       let best = 0, bestD = Infinity;
       for (let i = 0; i < cur.length; i++) {
-        const x = 22 + (i / (cur.length - 1)) * (canvas.width - 44);
+        const x = 20 + (i / (cur.length - 1)) * Math.max(20, pt.w - 40);
         const d = Math.abs(pt.x - x);
         if (d < bestD) { bestD = d; best = i; }
       }
@@ -438,8 +495,8 @@
       if (dragIdx < 0) return;
       const pt = pos(e);
       const p = getInst(state.activeInstId).params;
-      if (state.moldMode === 'envelope') p.envelope[dragIdx] = clamp01((canvas.height - 24 - pt.y) / (canvas.height - 54));
-      else p.pitchCurve[dragIdx] = Math.max(-1, Math.min(1, (canvas.height / 2 - pt.y) / (canvas.height * 0.36)));
+      if (state.moldMode === 'envelope') p.envelope[dragIdx] = clamp01((pt.h - 18 - pt.y) / Math.max(20, pt.h - 44));
+      else p.pitchCurve[dragIdx] = Math.max(-1, Math.min(1, (pt.h / 2 - pt.y) / Math.max(20, pt.h * 0.34)));
       drawMoldScope();
     });
     const end = () => { if (dragIdx < 0) return; dragIdx = -1; scheduleBakeAndPlay(true); };
@@ -449,17 +506,18 @@
 
   function drawWetnessDial() {
     const c = $('canvas-wetness-dial');
-    if (!c) return;
-    const ctx = c.getContext('2d');
-    const W = c.width, H = c.height, cx = W / 2, cy = H / 2, r = W * 0.39;
+    const fit = fitCanvasDPR(c);
+    if (!fit) return;
+    const { ctx, W, H } = fit;
+    const cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.39;
     const w = clamp01(getInst(state.activeInstId).params.wetness || 0);
     const info = getWetnessInfo(w);
     ctx.clearRect(0, 0, W, H);
     const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
-    ctx.lineCap = 'round'; ctx.lineWidth = 10;
+    ctx.lineCap = 'round'; ctx.lineWidth = 8;
     ctx.strokeStyle = '#1E293B'; ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.stroke();
     ctx.strokeStyle = info.color; ctx.beginPath(); ctx.arc(cx, cy, r, a0, a0 + w * (a1 - a0)); ctx.stroke();
-    ctx.fillStyle = info.color; ctx.font = '800 18px Plus Jakarta Sans, sans-serif';
+    ctx.fillStyle = info.color; ctx.font = '800 17px Plus Jakarta Sans, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(`${Math.round(w * 100)}`, cx, cy);
     $('wetness-label').textContent = info.label;
