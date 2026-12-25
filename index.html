@@ -9,16 +9,46 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/fartdj.css?v=14" />
+  <link rel="stylesheet" href="./css/fartdj.css?v=15" />
 </head>
 <body>
   <!-- ================================================================
-       CLEAN MODERN STUDIO SPLASH (Single tap unlocks iOS AudioSession!)
+       SLEEK ANIMATED SPLASH (Green Mist Rises -> DJ Sniffs -> Falls Over!)
   ================================================================ -->
   <div id="splash-screen" class="fdj-splash">
-    <div class="fdj-splash-emblem" aria-hidden="true">
-      <div class="fdj-splash-disc">
-        <div class="fdj-splash-label"></div>
+    <div class="fdj-splash-scene" aria-hidden="true">
+      <!-- Smooth glowing green mist clouds rising from the deck -->
+      <div class="fdj-mist fdj-mist-1"></div>
+      <div class="fdj-mist fdj-mist-2"></div>
+      <div class="fdj-mist fdj-mist-3"></div>
+
+      <!-- Minimalist modern DJ silhouette (bobbing -> sniffs -> tips over!) -->
+      <div class="fdj-dj-char">
+        <svg viewBox="0 0 120 120" class="fdj-dj-svg">
+          <!-- Headphones -->
+          <path d="M40 34 C40 17, 80 17, 80 34" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round"/>
+          <rect x="34" y="30" width="9" height="16" rx="4.5" fill="#38BDF8"/>
+          <rect x="77" y="30" width="9" height="16" rx="4.5" fill="#38BDF8"/>
+          <!-- Head -->
+          <circle cx="60" cy="36" r="16" fill="#E2E8F0"/>
+          <!-- Sunglasses -->
+          <rect x="49" y="31" width="10" height="6" rx="2.5" fill="#0F172A"/>
+          <rect x="61" y="31" width="10" height="6" rx="2.5" fill="#0F172A"/>
+          <line x1="59" y1="34" x2="61" y2="34" stroke="#0F172A" stroke-width="2"/>
+          <!-- Torso -->
+          <path d="M36 96 C36 62, 84 62, 84 96 Z" fill="#1E293B" stroke="#475569" stroke-width="2"/>
+          <!-- Arms mixing -->
+          <path d="M41 72 Q28 84 44 92" fill="none" stroke="#E2E8F0" stroke-width="7" stroke-linecap="round"/>
+          <path d="M79 72 Q92 84 76 92" fill="none" stroke="#E2E8F0" stroke-width="7" stroke-linecap="round"/>
+        </svg>
+        <div class="fdj-dizzy">✦ ✧</div>
+      </div>
+
+      <!-- Minimal sleek DJ console bar -->
+      <div class="fdj-splash-desk">
+        <div class="fdj-splash-mini-disc"></div>
+        <div class="fdj-splash-fader"></div>
+        <div class="fdj-splash-mini-disc"></div>
       </div>
     </div>
     <h1 class="fdj-splash-title">FartDJ</h1>
@@ -158,6 +188,7 @@
 
           <!-- Center Mixer -->
           <div class="fdj-mixer">
+            <button id="btn-sync-decks" class="fdj-sync-btn" type="button" title="Sync Deck A and B BPM &amp; beat">SYNC</button>
             <button id="btn-swap-decks" class="fdj-swap-btn" type="button" title="Swap Deck A and B">⇄</button>
             <div class="fdj-xfader-wrap">
               <span class="fdj-xf-lbl">A</span>
@@ -240,15 +271,16 @@
       <div class="fdj-menu-grid">
         <button id="btn-track-new" class="fdj-chip-btn is-primary" type="button">＋<span>New</span></button>
         <button id="btn-track-dup" class="fdj-chip-btn" type="button">⧉<span>Copy</span></button>
-        <button id="btn-track-clear" class="fdj-chip-btn is-danger" type="button">⌫<span>Clear</span></button>
+        <button id="btn-track-del" class="fdj-chip-btn is-danger" type="button">🗑<span>Delete</span></button>
+        <button id="btn-track-clear" class="fdj-chip-btn" type="button">⌫<span>Clear</span></button>
         <button id="btn-send-deck-a" class="fdj-chip-btn is-blue" type="button">A<span>→ A</span></button>
         <button id="btn-send-deck-b" class="fdj-chip-btn is-purple" type="button">B<span>→ B</span></button>
       </div>
     </div>
   </div>
 
-  <script src="./js/fartSynth.js?v=14"></script>
-  <script src="./js/presets.js?v=14"></script>
-  <script src="./js/app.js?v=14"></script>
+  <script src="./js/fartSynth.js?v=15"></script>
+  <script src="./js/presets.js?v=15"></script>
+  <script src="./js/app.js?v=15"></script>
 </body>
 </html>

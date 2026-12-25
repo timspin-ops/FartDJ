@@ -12,6 +12,11 @@
     { id: 'studio_hat', name: 'Real Hi-Hat', role: 'hihat', isStudio: true, studioKind: 'studio_hat', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
     { id: 'studio_clap', name: 'Real Clap', role: 'clap', isStudio: true, studioKind: 'studio_clap', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
     { id: 'studio_bass', name: 'Real Sub Bass', role: 'bass', isStudio: true, studioKind: 'studio_bass', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_rim', name: 'Real Rimshot', role: 'bongo', isStudio: true, studioKind: 'studio_rim', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_cowbell', name: 'Real Cowbell', role: 'bongo', isStudio: true, studioKind: 'studio_cowbell', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_stab', name: 'Synth Chord Stab', role: 'lead', isStudio: true, studioKind: 'studio_stab', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_brass', name: 'Brass Hit', role: 'lead', isStudio: true, studioKind: 'studio_brass', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_crash', name: 'Crash Cymbal', role: 'hihat', isStudio: true, studioKind: 'studio_crash', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
     // Molded Fart Instruments (all 100% real recordings from Guess the Fart!)
     {
       id: 'inst_kick_sub',

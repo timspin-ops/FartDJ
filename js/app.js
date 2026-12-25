@@ -7,8 +7,8 @@
 
   const { ROLES, getWetnessInfo, computeTemplateMatch, interpolateParams, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS } = window.FartDJ;
 
-  const KEY_INST = 'fartdj_inst_v6';
-  const KEY_TRK = 'fartdj_trk_v6';
+  const KEY_INST = 'fartdj_inst_v7';
+  const KEY_TRK = 'fartdj_trk_v7';
   const engine = new FartSynthEngine();
 
   const state = {
@@ -429,15 +429,14 @@
     $('mold-match-badge').textContent = `${match}%`;
     $('mold-match-badge').style.color = match >= 80 ? '#22C55E' : match >= 55 ? '#FACC15' : '#FB7185';
 
-    // Target instrument crisp symmetric silhouette (above & beneath 0 line)
+    // BRIGHTER Target Instrument Silhouette behind your fart wave (super easy to follow!)
     const tgt = engine.getTargetInstrumentPeaks(inst.role, 96);
-    const padX = 16;
+    const padX = 14;
     const plotW = Math.max(40, W - padX * 2);
-    const maxAmp = Math.max(24, H * 0.36);
+    const maxAmp = Math.max(24, H * 0.39);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.32)';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i < tgt.length; i++) {
       const x = padX + (i / (tgt.length - 1)) * plotW;
@@ -450,84 +449,29 @@
       ctx.lineTo(x, mid + bh);
     }
     ctx.closePath();
-    ctx.fillStyle = 'rgba(255,255,255,0.055)';
+    ctx.fillStyle = 'rgba(255,255,255,0.20)';
     ctx.fill();
     ctx.stroke();
-    ctx.setLineDash([]);
 
-    // Crisp Retina-sharp real baked fart waveform bars (symmetric above & below 0 line)
+    // ACTUAL MOLDABLE FART WAVE (click/drag directly on the wave itself — NO confusing lines across it!)
     const baked = state.morphPeaks || (engine.getBakedEntry(inst) && engine.getBakedEntry(inst).peaks);
     if (baked) {
       const step = plotW / baked.length;
-      const barW = Math.max(1.2, Math.min(2.6, step * 0.62));
+      const barW = Math.max(1.5, Math.min(3.2, step * 0.68));
       ctx.fillStyle = role.color;
       for (let i = 0; i < baked.length; i++) {
         const x = padX + i * step;
-        const bh = Math.max(1.2, baked[i] * maxAmp);
+        const bh = Math.max(1.5, baked[i] * maxAmp);
         ctx.fillRect(x, mid - bh, barW, bh * 2);
       }
     }
 
-    // SYMMETRIC BIPOLAR MOLD CURVE (mirrored ABOVE & BENEATH the 0 line!)
-    const isEnv = state.moldMode === 'envelope';
-    const cur = isEnv ? (p.envelope || [1, 0.5, 0.2, 0.05, 0]) : (p.pitchCurve || [0, 0, 0, 0, 0]);
-    const cCol = isEnv ? '#FACC15' : '#38BDF8';
-    const nodeX = (i) => padX + 6 + (i / (cur.length - 1)) * Math.max(20, plotW - 12);
-
-    if (isEnv) {
-      // Shaded acoustic mold tube between upper (+env) and lower (-env) edges
-      ctx.beginPath();
-      cur.forEach((v, i) => {
-        const x = nodeX(i), y = mid - clamp01(v) * maxAmp;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      for (let i = cur.length - 1; i >= 0; i--) {
-        ctx.lineTo(nodeX(i), mid + clamp01(cur[i]) * maxAmp);
-      }
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.07)';
-      ctx.fill();
-
-      // Upper edge (+env)
-      ctx.strokeStyle = cCol;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      cur.forEach((v, i) => {
-        const x = nodeX(i), y = mid - clamp01(v) * maxAmp;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-
-      // Mirrored lower edge (-env)
-      ctx.beginPath();
-      cur.forEach((v, i) => {
-        const x = nodeX(i), y = mid + clamp01(v) * maxAmp;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-
-      // Paired grip dots on BOTH top (+) and bottom (-) — drag either side to squeeze/expand!
-      cur.forEach((v, i) => {
-        const x = nodeX(i);
-        const dy = clamp01(v) * maxAmp;
-        // Subtle vertical squeeze link bar
-        ctx.strokeStyle = 'rgba(250,204,21,0.22)';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(x, mid - dy); ctx.lineTo(x, mid + dy); ctx.stroke();
-
-        [mid - dy, mid + dy].forEach((y) => {
-          ctx.fillStyle = '#070C17';
-          ctx.strokeStyle = cCol;
-          ctx.lineWidth = 1.8;
-          ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = cCol;
-          ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
-        });
-      });
-    } else {
-      // Pitch mode: centered bipolar bend curve above/below 0 line
+    // Pitch mode ONLY shows pitch curve when explicitly toggled to Pitch
+    if (state.moldMode === 'pitch') {
+      const cur = p.pitchCurve || [0, 0, 0, 0, 0];
+      const nodeX = (i) => padX + 6 + (i / (cur.length - 1)) * Math.max(20, plotW - 12);
       const pNodeY = (v) => mid - Math.max(-1, Math.min(1, v)) * maxAmp;
-      ctx.strokeStyle = cCol;
+      ctx.strokeStyle = '#38BDF8';
       ctx.lineWidth = 2;
       ctx.beginPath();
       cur.forEach((v, i) => {
@@ -535,13 +479,6 @@
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
-      cur.forEach((v, i) => {
-        const x = nodeX(i), y = pNodeY(v);
-        ctx.fillStyle = '#070C17';
-        ctx.strokeStyle = cCol;
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      });
     }
 
     // Morph playhead
@@ -663,6 +600,15 @@
       copy.id = 'trk_' + Date.now(); copy.name += ' 2';
       state.tracks.push(copy); state.activeTrackId = copy.id; persist(); renderTrackSelect(); renderDeckSelects(); renderMatrix(); $('modal-trk-menu').classList.add('hidden');
     });
+    $('btn-track-del').addEventListener('click', () => {
+      if (state.tracks.length <= 1) return;
+      const idx = state.tracks.findIndex((t) => t.id === state.activeTrackId);
+      if (idx > -1) state.tracks.splice(idx, 1);
+      state.activeTrackId = state.tracks[0].id;
+      if (state.decks.A.trackId && !state.tracks.some((t) => t.id === state.decks.A.trackId)) state.decks.A.trackId = state.tracks[0].id;
+      if (state.decks.B.trackId && !state.tracks.some((t) => t.id === state.decks.B.trackId)) state.decks.B.trackId = (state.tracks[1] || state.tracks[0]).id;
+      persist(); renderTrackSelect(); renderDeckSelects(); renderMatrix(); $('modal-trk-menu').classList.add('hidden');
+    });
     $('btn-track-clear').addEventListener('click', () => {
       getTrack(state.activeTrackId).lanes.forEach((l) => l.steps.forEach((s) => { s.active = false; }));
       persist(); renderMatrix(); $('modal-trk-menu').classList.add('hidden');
@@ -781,6 +727,19 @@
         $('dj-grid').dataset.view = state.djView;
         document.querySelectorAll('.fdj-dj-focus-bar .fdj-seg-btn').forEach((x) => x.classList.toggle('is-active', x === b));
       });
+    });
+    $('btn-sync-decks').addEventListener('click', () => {
+      const trkA = getTrack(state.decks.A.trackId);
+      const trkB = getTrack(state.decks.B.trackId);
+      const liveBpmA = trkA.bpm * state.decks.A.tempo;
+      const newTempoB = Math.max(0.65, Math.min(1.45, liveBpmA / Math.max(1, trkB.bpm)));
+      state.decks.B.tempo = newTempoB;
+      state.decks.B.step = state.decks.A.step; // Phase-align beats!
+      const rngB = $('rng-deck-b-tempo');
+      if (rngB) rngB.value = newTempoB.toFixed(2);
+      const btn = $('btn-sync-decks');
+      btn.textContent = 'SYNC ✓';
+      setTimeout(() => { btn.textContent = 'SYNC'; }, 900);
     });
     $('btn-swap-decks').addEventListener('click', () => {
       const tmp = state.decks.A.trackId;

@@ -213,17 +213,25 @@
    */
   function bakeStudioInstrument(ctx, kind) {
     const sr = ctx.sampleRate || 44100;
-    const dur = kind === 'studio_hat' ? 0.08 : kind === 'studio_bass' ? 0.42 : 0.28;
+    const dur =
+      kind === 'studio_hat' ? 0.08 :
+      kind === 'studio_rim' ? 0.09 :
+      kind === 'studio_cowbell' ? 0.24 :
+      kind === 'studio_crash' ? 0.65 :
+      kind === 'studio_bass' ? 0.42 :
+      kind === 'studio_stab' ? 0.34 :
+      kind === 'studio_brass' ? 0.40 : 0.28;
     const len = Math.floor(sr * dur);
     const buf = ctx.createBuffer(1, len, sr);
     const d = buf.getChannelData(0);
     let phase = 0;
+    let phase2 = 0;
+    let phase3 = 0;
     let seed = 1337;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed / 1073741823.5) - 1; };
 
     for (let i = 0; i < len; i++) {
       const t = i / sr;
-      const nt = i / len;
       let v = 0;
       if (kind === 'studio_kick') {
         const f = 46 + 135 * Math.exp(-t * 28);
@@ -245,6 +253,32 @@
         phase += (2 * Math.PI * f) / sr;
         const saw = ((phase / (2 * Math.PI)) % 1) * 2 - 1;
         v = Math.tanh((saw * 0.6 + Math.sin(phase) * 0.7) * 1.4) * Math.min(1, t * 80) * Math.exp(-t * 4.5);
+      } else if (kind === 'studio_rim') {
+        phase += (2 * Math.PI * 1680) / sr;
+        v = (Math.sin(phase) * 0.6 + rand() * 0.4) * Math.exp(-t * 55);
+      } else if (kind === 'studio_cowbell') {
+        phase += (2 * Math.PI * 540) / sr;
+        phase2 += (2 * Math.PI * 800) / sr;
+        const sq = (Math.sin(phase) > 0 ? 1 : -1) * 0.5 + (Math.sin(phase2) > 0 ? 1 : -1) * 0.5;
+        v = sq * Math.exp(-t * 14) * 0.55;
+      } else if (kind === 'studio_stab') {
+        // Minor-7th house chord stab (C4, Eb4, G4)
+        phase += (2 * Math.PI * 261.63) / sr;
+        phase2 += (2 * Math.PI * 311.13) / sr;
+        phase3 += (2 * Math.PI * 392.00) / sr;
+        const s1 = ((phase / (2 * Math.PI)) % 1) * 2 - 1;
+        const s2 = ((phase2 / (2 * Math.PI)) % 1) * 2 - 1;
+        const s3 = ((phase3 / (2 * Math.PI)) % 1) * 2 - 1;
+        v = Math.tanh((s1 + s2 + s3) * 0.55) * Math.min(1, t * 90) * Math.exp(-t * 7.5) * 0.78;
+      } else if (kind === 'studio_brass') {
+        phase += (2 * Math.PI * 196.0) / sr;
+        phase2 += (2 * Math.PI * 293.66) / sr;
+        const s1 = ((phase / (2 * Math.PI)) % 1) * 2 - 1;
+        const s2 = ((phase2 / (2 * Math.PI)) % 1) * 2 - 1;
+        v = Math.tanh((s1 * 0.7 + s2 * 0.5) * 1.5) * Math.min(1, t * 35) * Math.exp(-t * 4.2) * 0.72;
+      } else if (kind === 'studio_crash') {
+        const hp = rand() - (i > 0 ? rand() * 0.4 : 0);
+        v = hp * Math.exp(-t * 4.8) * 0.62;
       }
       if (i < 32) v *= i / 32;
       d[i] = clamp(v, -0.95, 0.95);
