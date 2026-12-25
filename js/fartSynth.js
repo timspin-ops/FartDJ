@@ -985,6 +985,25 @@
       });
     }
 
+    playTestBeep() {
+      const ctx = this.unlockAudio();
+      const t0 = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, t0);
+      osc.frequency.exponentialRampToValueAtTime(783.99, t0 + 0.14);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.45, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.30);
+      osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
+      return { state: ctx.state, rate: ctx.sampleRate, loaded: this.rawBuffers.size };
+    }
+
     getMasterLevel() {
       if (!this.masterAnalyser) return 0;
       const arr = new Uint8Array(this.masterAnalyser.frequencyBinCount);

@@ -126,7 +126,20 @@
         });
       }
     };
-    if (banner) banner.addEventListener('click', handleUnlock);
+    if (banner) {
+      banner.addEventListener('click', () => {
+        handleUnlock();
+        const info = engine.playTestBeep();
+        toast(`Sound ${info.state} (${info.loaded} clips)`);
+      });
+    }
+    const beepBtn = $('btn-audio-beep-test');
+    if (beepBtn) {
+      beepBtn.addEventListener('click', () => {
+        const info = engine.playTestBeep();
+        toast(`Beep! ${info.state} • ${info.loaded} clips`);
+      });
+    }
     document.addEventListener('touchstart', handleUnlock, { passive: true, once: false });
     document.addEventListener('pointerdown', handleUnlock, { passive: true, once: true });
     document.addEventListener('visibilitychange', () => {

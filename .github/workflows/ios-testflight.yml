@@ -36,6 +36,24 @@ jobs:
           fi
           npx cap sync ios
           /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" ios/App/App/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" ios/App/App/Info.plist
+          # Force native iOS AVAudioSession = .playback so TestFlight ALWAYS plays through loudspeaker even if silent switch is ON
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("ios/App/App/AppDelegate.swift")
+          if p.exists():
+              s = p.read_text(encoding="utf-8")
+              if "import AVFoundation" not in s:
+                  s = "import AVFoundation\n" + s
+              hook = "try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])\n        try? AVAudioSession.sharedInstance().setActive(true)"
+              if "AVAudioSession.sharedInstance()" not in s and "return true" in s:
+                  s = s.replace("return true", hook + "\n        return true", 1)
+                  p.write_text(s, encoding="utf-8")
+                  print("Patched AppDelegate.swift with AVAudioSession .playback")
+              else:
+                  print("AppDelegate.swift already configured or hook skipped")
+          else:
+              print("WARNING: AppDelegate.swift not found")
+          PY
 
       - name: Write & normalize App Store Connect API Key (.p8)
         env:
