@@ -141,6 +141,7 @@
       const inst = getInst(state.activeInstId);
       $('mold-sample-name').textContent = inst.sampleName || 'Fart';
     } catch (e) {
+      engine.lastError = String((e && e.message) || e);
       updateAudioPill(false, 'ERR');
     }
 
@@ -210,6 +211,10 @@
     $('btn-audio-beep').addEventListener('click', () => {
       const info = engine.playTestBeep();
       updateAudioPill(info.state === 'running', info.state);
+      // Try playing the first baked fart directly too, and show exact diagnostic status!
+      const first = state.instruments[0];
+      const played = engine.playInstrumentSync(first, { solo: true });
+      alert(`Audio: ${info.state}\nManifest: ${info.manifest}\nLoaded: ${info.loaded}\nBaked: ${info.baked}\nFartPlayed: ${played}\nErr: ${info.err || 'none'}`);
     });
   }
 

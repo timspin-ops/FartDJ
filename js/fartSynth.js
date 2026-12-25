@@ -386,24 +386,15 @@
         if (!Ctx) throw new Error('Web Audio unavailable');
         this.ctx = new Ctx({ latencyHint: 'interactive' });
 
-        // ONE permanent, minimal, ultra-stable master chain
-        this.masterComp = this.ctx.createDynamicsCompressor();
-        this.masterComp.threshold.value = -10;
-        this.masterComp.knee.value = 14;
-        this.masterComp.ratio.value = 3.2;
-        this.masterComp.attack.value = 0.005;
-        this.masterComp.release.value = 0.14;
+        // Ultra-minimal, iOS-bulletproof master chain: masterGain -> ctx.destination
+        this.masterComp = this.ctx.createGain();
+        this.masterComp.gain.value = 1.0;
 
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.value = 1.0;
 
-        this.masterAnalyser = this.ctx.createAnalyser();
-        this.masterAnalyser.fftSize = 128;
-        this.masterAnalyser.smoothingTimeConstant = 0.72;
-
         this.masterComp.connect(this.masterGain);
-        this.masterGain.connect(this.masterAnalyser);
-        this.masterAnalyser.connect(this.ctx.destination);
+        this.masterGain.connect(this.ctx.destination);
 
         this.ctx.onstatechange = () => {
           if (typeof this.onAudioStateChange === 'function') {
@@ -631,7 +622,13 @@
       osc.start(t0);
       osc.stop(t0 + 0.30);
       osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
-      return { state: ctx.state, loaded: this.rawBuffers.size, err: this.lastError };
+      return {
+        state: ctx.state,
+        manifest: this.manifest.length,
+        loaded: this.rawBuffers.size,
+        baked: this.bakedBuffers.size,
+        err: this.lastError,
+      };
     }
 
     playScratchChirp(rate = 1.0) {
