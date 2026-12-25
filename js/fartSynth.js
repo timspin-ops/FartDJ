@@ -208,6 +208,51 @@
   }
 
   /**
+   * Pure-JS studio drum & bass baker so users can mix REAL punchy club instruments
+   * with obvious, tuned fart samples! Zero extra audio nodes at playback time.
+   */
+  function bakeStudioInstrument(ctx, kind) {
+    const sr = ctx.sampleRate || 44100;
+    const dur = kind === 'studio_hat' ? 0.08 : kind === 'studio_bass' ? 0.42 : 0.28;
+    const len = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const d = buf.getChannelData(0);
+    let phase = 0;
+    let seed = 1337;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed / 1073741823.5) - 1; };
+
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const nt = i / len;
+      let v = 0;
+      if (kind === 'studio_kick') {
+        const f = 46 + 135 * Math.exp(-t * 28);
+        phase += (2 * Math.PI * f) / sr;
+        v = Math.sin(phase) * Math.exp(-t * 9.5) + rand() * Math.exp(-t * 140) * 0.12;
+      } else if (kind === 'studio_snare') {
+        phase += (2 * Math.PI * (195 * Math.exp(-t * 12))) / sr;
+        v = (Math.sin(phase) * 0.42 + rand() * 0.58) * Math.exp(-t * 16);
+      } else if (kind === 'studio_hat') {
+        const hp = rand() - (i > 0 ? rand() * 0.5 : 0);
+        v = hp * Math.exp(-t * 58) * 0.65;
+      } else if (kind === 'studio_clap') {
+        const b1 = Math.exp(-Math.pow((t - 0.008) / 0.006, 2));
+        const b2 = Math.exp(-Math.pow((t - 0.024) / 0.007, 2)) * 0.85;
+        const b3 = Math.exp(-Math.pow((t - 0.042) / 0.028, 2)) * 0.9;
+        v = rand() * Math.min(1, b1 + b2 + b3) * 0.72;
+      } else if (kind === 'studio_bass') {
+        const f = 65.41; // C2
+        phase += (2 * Math.PI * f) / sr;
+        const saw = ((phase / (2 * Math.PI)) % 1) * 2 - 1;
+        v = Math.tanh((saw * 0.6 + Math.sin(phase) * 0.7) * 1.4) * Math.min(1, t * 80) * Math.exp(-t * 4.5);
+      }
+      if (i < 32) v *= i / 32;
+      d[i] = clamp(v, -0.95, 0.95);
+    }
+    return buf;
+  }
+
+  /**
    * Pure-JS monophonic DSP baker: turns ANY raw fart buffer + mold params
    * into a crisp, loud, non-quacky, crash-proof single AudioBuffer!
    * Costs ZERO ongoing AudioNodes at playback time.
@@ -530,6 +575,13 @@
      */
     bakeInstrument(inst, rawBufferOverride = null) {
       const ctx = this.ensureContext();
+      if (inst.isStudio && inst.studioKind) {
+        const buf = bakeStudioInstrument(ctx, inst.studioKind);
+        const peaks = this.computePeaksFromBuffer(buf, 110);
+        const entry = { buffer: buf, peaks };
+        this.bakedBuffers.set(inst.id, entry);
+        return entry;
+      }
       const raw = rawBufferOverride || this.rawBuffers.get(inst.sampleFilename);
       if (!raw) return null;
       const p = inst.params || (ROLES[inst.role] || ROLES.kick).defaults;
@@ -739,6 +791,7 @@
   root.FartDJ.computeTemplateMatch = computeTemplateMatch;
   root.FartDJ.interpolateParams = interpolateParams;
   root.FartDJ.bakeMoldedAudioBuffer = bakeMoldedAudioBuffer;
+  root.FartDJ.bakeStudioInstrument = bakeStudioInstrument;
   root.FartDJ.FartSynthEngine = FartSynthEngine;
   root.FartDJ.interpolateCurve = interpolateCurve;
 })(typeof window !== 'undefined' ? window : globalThis);

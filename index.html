@@ -9,64 +9,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/fartdj.css?v=9" />
+  <link rel="stylesheet" href="./css/fartdj.css?v=13" />
 </head>
 <body>
   <!-- ================================================================
-       FULLSCREEN SPLASH (Animated Sci-Fi Twin-Turntable Console)
-       Single tap unlocks iOS AudioSession + preloads all 8 default clips!
+       CLEAN MODERN STUDIO SPLASH (Single tap unlocks iOS AudioSession!)
   ================================================================ -->
   <div id="splash-screen" class="fdj-splash">
-    <div class="fdj-splash-art">
-      <svg viewBox="0 0 420 210" class="fdj-splash-svg" aria-hidden="true">
-        <defs>
-          <radialGradient id="glowG" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#22C55E" stop-opacity="0.45"/>
-            <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
-          </radialGradient>
-          <radialGradient id="glowB" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.45"/>
-            <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
-          </radialGradient>
-        </defs>
-        <circle cx="105" cy="110" r="88" fill="url(#glowB)" class="pulse-ring"/>
-        <circle cx="315" cy="110" r="88" fill="url(#glowG)" class="pulse-ring-delay"/>
-        <!-- Console deck -->
-        <rect x="20" y="34" width="380" height="150" rx="20" fill="#0B1324" stroke="#334155" stroke-width="2"/>
-        <!-- Left vinyl -->
-        <g transform="translate(105,110)" class="spin-slow">
-          <circle r="60" fill="#070C17" stroke="#60A5FA" stroke-width="2.5"/>
-          <circle r="48" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-          <circle r="38" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-          <circle r="22" fill="#2563EB"/>
-          <line x1="0" y1="-23" x2="0" y2="-54" stroke="#FACC15" stroke-width="3" stroke-linecap="round"/>
-          <circle r="4" fill="#0F172A"/>
-        </g>
-        <!-- Center VU bars -->
-        <rect x="191" y="70" width="8" height="72" rx="4" fill="#1E293B"/>
-        <rect x="191" y="96" width="8" height="46" rx="4" fill="#22C55E" class="vu-bounce-1"/>
-        <rect x="206" y="70" width="8" height="72" rx="4" fill="#1E293B"/>
-        <rect x="206" y="84" width="8" height="58" rx="4" fill="#FACC15" class="vu-bounce-2"/>
-        <rect x="221" y="70" width="8" height="72" rx="4" fill="#1E293B"/>
-        <rect x="221" y="102" width="8" height="40" rx="4" fill="#38BDF8" class="vu-bounce-3"/>
-        <rect x="184" y="154" width="52" height="10" rx="5" fill="#1E293B"/>
-        <circle cx="210" cy="159" r="6" fill="#FACC15"/>
-        <!-- Right vinyl -->
-        <g transform="translate(315,110)" class="spin-slow-rev">
-          <circle r="60" fill="#070C17" stroke="#22C55E" stroke-width="2.5"/>
-          <circle r="48" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-          <circle r="38" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-          <circle r="22" fill="#16A34A"/>
-          <line x1="0" y1="-23" x2="0" y2="-54" stroke="#FACC15" stroke-width="3" stroke-linecap="round"/>
-          <circle r="4" fill="#0F172A"/>
-        </g>
-        <!-- Holographic wave -->
-        <path d="M40 24 Q110 4 170 24 T290 24 T380 24" fill="none" stroke="#22C55E" stroke-width="2.2" stroke-opacity="0.7"/>
-      </svg>
+    <div class="fdj-splash-emblem" aria-hidden="true">
+      <div class="fdj-splash-disc">
+        <div class="fdj-splash-label"></div>
+      </div>
     </div>
     <h1 class="fdj-splash-title">FartDJ</h1>
-    <p class="fdj-splash-sub">Mold • Beat • Spin</p>
-    <button id="btn-enter-studio" class="fdj-enter-btn" type="button">▶ ENTER STUDIO</button>
+    <p class="fdj-splash-sub">Real beats. Tuned farts.</p>
+    <button id="btn-enter-studio" class="fdj-enter-btn" type="button">Enter Studio</button>
   </div>
 
   <!-- ================================================================
@@ -120,6 +77,21 @@
           <div class="fdj-wet-side">
             <canvas id="canvas-wetness-dial" width="110" height="110"></canvas>
             <div id="wetness-label" class="fdj-wet-tag">DAMP</div>
+          </div>
+        </div>
+
+        <!-- Pitch Tune Strip (tune any fart cleanly into key!) -->
+        <div class="fdj-tune-bar">
+          <span class="fdj-tune-lbl">TUNE</span>
+          <button id="btn-tune-down" class="fdj-tune-step" type="button">−</button>
+          <span id="val-tune-st" class="fdj-tune-val">0 st</span>
+          <button id="btn-tune-up" class="fdj-tune-step" type="button">+</button>
+          <div class="fdj-tune-notes">
+            <button class="fdj-note-btn" data-semi="0" type="button">C</button>
+            <button class="fdj-note-btn" data-semi="2" type="button">D</button>
+            <button class="fdj-note-btn" data-semi="4" type="button">E</button>
+            <button class="fdj-note-btn" data-semi="7" type="button">G</button>
+            <button class="fdj-note-btn" data-semi="9" type="button">A</button>
           </div>
         </div>
 
@@ -275,8 +247,8 @@
     </div>
   </div>
 
-  <script src="./js/fartSynth.js?v=12"></script>
-  <script src="./js/presets.js?v=12"></script>
-  <script src="./js/app.js?v=12"></script>
+  <script src="./js/fartSynth.js?v=13"></script>
+  <script src="./js/presets.js?v=13"></script>
+  <script src="./js/app.js?v=13"></script>
 </body>
 </html>

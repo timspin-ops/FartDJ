@@ -7,8 +7,8 @@
 
   const { ROLES, getWetnessInfo, computeTemplateMatch, interpolateParams, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS } = window.FartDJ;
 
-  const KEY_INST = 'fartdj_inst_v5';
-  const KEY_TRK = 'fartdj_trk_v5';
+  const KEY_INST = 'fartdj_inst_v6';
+  const KEY_TRK = 'fartdj_trk_v6';
   const engine = new FartSynthEngine();
 
   const state = {
@@ -89,7 +89,8 @@
      INIT & SPLASH
   ================================================================ */
   async function init() {
-    state.activeInstId = state.instruments[0].id;
+    const firstFart = state.instruments.find((i) => !i.isStudio) || state.instruments[0];
+    state.activeInstId = firstFart.id;
     state.activeTrackId = state.tracks[0].id;
     state.decks.A.trackId = state.tracks[0].id;
     state.decks.B.trackId = (state.tracks[1] || state.tracks[0]).id;
@@ -133,6 +134,7 @@
     renderDeckSelects();
     renderMatrix();
     drawWetnessDial();
+    syncTuneReadout();
 
     try {
       state.manifest = await engine.loadManifest();
@@ -153,7 +155,9 @@
     let fail = 0;
     await Promise.all(state.instruments.map(async (inst) => {
       try {
-        await engine.loadSampleBuffer(inst.sampleFilename);
+        if (!inst.isStudio) {
+          await engine.loadSampleBuffer(inst.sampleFilename);
+        }
         engine.bakeInstrument(inst);
         ok++;
       } catch (e) {
@@ -222,7 +226,33 @@
   /* ================================================================
      SCREEN 1: MOLD (SCI-FI OSCILLOSCOPE)
   ================================================================ */
+  function syncTuneReadout() {
+    const p = (getInst(state.activeInstId) || {}).params || {};
+    const st = Math.round(p.pitch || 0);
+    const el = $('val-tune-st');
+    if (el) el.textContent = `${st >= 0 ? '+' : ''}${st} st`;
+  }
+
   function bindMold() {
+    $('btn-tune-down').addEventListener('click', () => {
+      const p = getInst(state.activeInstId).params;
+      p.pitch = Math.max(-18, (p.pitch || 0) - 1);
+      syncTuneReadout();
+      scheduleBakeAndPlay(true);
+    });
+    $('btn-tune-up').addEventListener('click', () => {
+      const p = getInst(state.activeInstId).params;
+      p.pitch = Math.min(18, (p.pitch || 0) + 1);
+      syncTuneReadout();
+      scheduleBakeAndPlay(true);
+    });
+    document.querySelectorAll('.fdj-note-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        const inst = getInst(state.activeInstId);
+        const semi = Number(b.dataset.semi) || 0;
+        engine.playInstrumentSync(inst, { solo: true, semitoneOffset: semi });
+      });
+    });
     $('btn-sample-prev').addEventListener('click', () => stepSpecimen(-1));
     $('btn-sample-next').addEventListener('click', () => stepSpecimen(1));
     $('btn-open-fart-picker').addEventListener('click', () => {

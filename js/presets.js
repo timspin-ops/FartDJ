@@ -6,6 +6,13 @@
   'use strict';
 
   const DEFAULT_INSTRUMENTS = [
+    // Real Studio Club Instruments (so obvious tuned farts pop right inside real beats!)
+    { id: 'studio_kick', name: 'Real 808 Kick', role: 'kick', isStudio: true, studioKind: 'studio_kick', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_snare', name: 'Real Snare', role: 'snare', isStudio: true, studioKind: 'studio_snare', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_hat', name: 'Real Hi-Hat', role: 'hihat', isStudio: true, studioKind: 'studio_hat', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_clap', name: 'Real Clap', role: 'clap', isStudio: true, studioKind: 'studio_clap', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_bass', name: 'Real Sub Bass', role: 'bass', isStudio: true, studioKind: 'studio_bass', sampleFilename: '', sampleName: 'Real Studio', params: { pitch: 0, wetness: 0 } },
+    // Molded Fart Instruments (all 100% real recordings from Guess the Fart!)
     {
       id: 'inst_kick_sub',
       name: 'Sub-Cheek 808',
@@ -159,6 +166,57 @@
   }
 
   const DEFAULT_TRACKS = [
+    {
+      id: 'trk_real_house_toot',
+      name: 'House + Toot',
+      bpm: 124,
+      swing: 0.08,
+      length: 16,
+      tag: 'REAL + FART',
+      color: '#22C55E',
+      lanes: [
+        { instId: 'studio_kick', mute: false, steps: pat('X...X...X...X...') },
+        { instId: 'studio_clap', mute: false, steps: pat('....X.......X...') },
+        { instId: 'studio_hat', mute: false, steps: pat('..x...x...x...x.') },
+        { instId: 'studio_bass', mute: false, steps: pat('X..x..x...x..x..', [0, 0, 0, 3, 0, 0, 5, 0, 0, 0, -2, 0, 0, 3, 0, 0]) },
+        { instId: 'inst_bongo_frog', mute: false, steps: pat('......x.......x.', [0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 7, 0]) },
+        { instId: 'inst_lead_horn', mute: false, steps: pat('..x.......x...x.', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 3, 0]) },
+      ],
+    },
+    {
+      id: 'trk_real_hiphop_rip',
+      name: 'Hip-Hop + Rip',
+      bpm: 94,
+      swing: 0.22,
+      length: 16,
+      tag: 'REAL + FART',
+      color: '#38BDF8',
+      lanes: [
+        { instId: 'studio_kick', mute: false, steps: pat('X..x....X.x.....') },
+        { instId: 'studio_snare', mute: false, steps: pat('....X.......X...') },
+        { instId: 'studio_hat', mute: false, steps: pat('x.x.x.x.x.x.x.x.') },
+        { instId: 'studio_bass', mute: false, steps: pat('X.......X...x...', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2, 0, 0, 0]) },
+        { instId: 'inst_kick_sub', mute: false, steps: pat('......x.......x.', [0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, -3, 0]) },
+        { instId: 'inst_bongo_frog', mute: false, steps: pat('..........x.....', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0]) },
+      ],
+    },
+    {
+      id: 'trk_real_funk_poot',
+      name: 'Funk + Poot',
+      bpm: 112,
+      swing: 0.14,
+      length: 16,
+      tag: 'REAL + FART',
+      color: '#FACC15',
+      lanes: [
+        { instId: 'studio_kick', mute: false, steps: pat('X..x..x...x.....') },
+        { instId: 'studio_snare', mute: false, steps: pat('....X..x....X...') },
+        { instId: 'studio_hat', mute: false, steps: pat('x.x.x.x.x.x.x.x.') },
+        { instId: 'studio_bass', mute: false, steps: pat('X.x...x.X.x...x.', [0, 0, 3, 0, 0, 0, 5, 0, 0, 0, 7, 0, 0, 0, 5, 0]) },
+        { instId: 'inst_bongo_frog', mute: false, steps: pat('..x...x...x..x..', [0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 3, 0, 0, 5, 0, 0]) },
+        { instId: 'inst_fx_riser', mute: false, steps: pat('..............x.') },
+      ],
+    },
     {
       id: 'trk_bathroom_bounce',
       name: 'Bathroom Bounce',
