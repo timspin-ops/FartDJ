@@ -2,6 +2,9 @@ name: Build iOS App (TestFlight)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   build-and-upload:
@@ -36,7 +39,7 @@ jobs:
           fi
           npx cap sync ios
           /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" ios/App/App/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" ios/App/App/Info.plist
-          # Force native iOS AVAudioSession = .playback so TestFlight ALWAYS plays through loudspeaker even if silent switch is ON
+          # Force native iOS AVAudioSession = .playback on launch AND on every foreground return
           python3 - <<'PY'
           import pathlib
           p = pathlib.Path("ios/App/App/AppDelegate.swift")
@@ -47,10 +50,10 @@ jobs:
               hook = "try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])\n        try? AVAudioSession.sharedInstance().setActive(true)"
               if "AVAudioSession.sharedInstance()" not in s and "return true" in s:
                   s = s.replace("return true", hook + "\n        return true", 1)
-                  p.write_text(s, encoding="utf-8")
-                  print("Patched AppDelegate.swift with AVAudioSession .playback")
-              else:
-                  print("AppDelegate.swift already configured or hook skipped")
+              if "applicationDidBecomeActive" in s and "setActive(true)" not in s.split("applicationDidBecomeActive", 1)[1]:
+                  s = s.replace("applicationDidBecomeActive(_ application: UIApplication) {", "applicationDidBecomeActive(_ application: UIApplication) {\n        " + hook, 1)
+              p.write_text(s, encoding="utf-8")
+              print("Patched AppDelegate.swift with AVAudioSession .playback (launch + foreground)")
           else:
               print("WARNING: AppDelegate.swift not found")
           PY

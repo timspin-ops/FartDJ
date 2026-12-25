@@ -712,13 +712,38 @@
     }
 
     /**
+     * Native HTMLAudioElement fallback so iOS ALWAYS produces sound loudly even if
+     * Web Audio graph nodes ever fail or stay interrupted on WKWebView.
+     */
+    playFallbackAudio(filename) {
+      try {
+        const a = new Audio('./assets/farts/' + encodeURIComponent(filename));
+        a.volume = 1.0;
+        const p = a.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (_) {}
+    }
+
+    /**
      * Plays a molded fart instrument cleanly with zero node leaks and real-fart-first sculpting.
      */
     async playInstrument(inst, opts = {}) {
-      const ctx = this.ensureContext();
+      let ctx;
+      try {
+        ctx = this.ensureContext();
+      } catch (e) {
+        this.playFallbackAudio(inst.sampleFilename);
+        return null;
+      }
       if (this.activeVoices >= this.MAX_VOICES) return null;
 
-      const rawBuf = opts.rawBuffer || (await this.loadSampleBuffer(inst.sampleFilename));
+      let rawBuf;
+      try {
+        rawBuf = opts.rawBuffer || (await this.loadSampleBuffer(inst.sampleFilename));
+      } catch (e) {
+        this.playFallbackAudio(inst.sampleFilename);
+        return null;
+      }
       const p = opts.paramsOverride || inst.params || (ROLES[inst.role] || ROLES.kick).defaults;
       const t0 = Math.max(ctx.currentTime, opts.when || ctx.currentTime);
       const velocity = clamp(opts.velocity != null ? opts.velocity : 0.9, 0.05, 1.25);

@@ -809,7 +809,9 @@ input[type="range"] {
   .fdj-eyebrow { font-size: 0.62rem; }
   .fdj-title { font-size: 1.02rem; }
   .fdj-logo { width: 34px; height: 34px; font-size: 1.05rem; }
-  .fdj-master-meter-wrap { display: none; }
+  .fdj-master-meter-wrap #canvas-master-meter { display: none; }
+  .fdj-master-meter-wrap { gap: 6px; }
+  .fdj-status { max-width: 110px; font-size: 0.7rem; }
 
   /* Fixed bottom iOS tab bar — frees up the entire top of the phone! */
   .fdj-tabs {
