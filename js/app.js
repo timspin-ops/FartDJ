@@ -210,11 +210,12 @@
 
     $('btn-audio-beep').addEventListener('click', () => {
       const info = engine.playTestBeep();
-      updateAudioPill(info.state === 'running', info.state);
-      // Try playing the first baked fart directly too, and show exact diagnostic status!
+      updateAudioPill(info.state === 'running' && info.loaded > 0, info.loaded > 0 ? 'ON' : `${info.loaded}`);
       const first = state.instruments[0];
       const played = engine.playInstrumentSync(first, { solo: true });
-      alert(`Audio: ${info.state}\nManifest: ${info.manifest}\nLoaded: ${info.loaded}\nBaked: ${info.baked}\nFartPlayed: ${played}\nErr: ${info.err || 'none'}`);
+      if (!played || info.loaded === 0 || info.err) {
+        alert(`Audio: ${info.state}\nManifest: ${info.manifest}\nLoaded: ${info.loaded}\nBaked: ${info.baked}\nFartPlayed: ${played}\nErr: ${info.err || 'none'}`);
+      }
     });
   }
 

@@ -422,12 +422,44 @@
       return this.manifest;
     }
 
+    async fetchBytesLocal(url) {
+      // 1. Try fetch() accepting status 0 (common on Capacitor iOS capacitor://localhost!)
+      try {
+        const resp = await fetch(url);
+        if (resp.ok || resp.status === 0 || resp.status === 206) {
+          const buf = await resp.arrayBuffer();
+          if (buf && buf.byteLength > 64) return buf;
+        }
+      } catch (_) {}
+
+      // 2. Bulletproof fallback for Capacitor WKWebView / file://: XMLHttpRequest arraybuffer
+      return await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.responseType = 'arraybuffer';
+        xhr.onload = () => {
+          const ok = xhr.status === 0 || (xhr.status >= 200 && xhr.status < 300);
+          if (ok && xhr.response && xhr.response.byteLength > 64) {
+            resolve(xhr.response);
+          } else {
+            reject(new Error(`XHR status=${xhr.status} bytes=${xhr.response ? xhr.response.byteLength : 0}`));
+          }
+        };
+        xhr.onerror = () => reject(new Error(`XHR network error status=${xhr.status}`));
+        xhr.send();
+      });
+    }
+
     async loadSampleBuffer(filename) {
       if (this.rawBuffers.has(filename)) return this.rawBuffers.get(filename);
       const ctx = this.ensureContext();
-      const resp = await fetch('./assets/farts/' + encodeURIComponent(filename));
-      if (!resp.ok) throw new Error('Fetch failed: ' + filename);
-      const arr = await resp.arrayBuffer();
+      const url = './assets/farts/' + encodeURIComponent(filename);
+      let arr;
+      try {
+        arr = await this.fetchBytesLocal(url);
+      } catch (e) {
+        throw new Error(`Fetch ${filename}: ${(e && e.message) || e}`);
+      }
       const decoded = await new Promise((resolve, reject) => {
         const p = ctx.decodeAudioData(arr.slice(0), resolve, reject);
         if (p && typeof p.then === 'function') p.then(resolve, reject);
