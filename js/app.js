@@ -429,66 +429,120 @@
     $('mold-match-badge').textContent = `${match}%`;
     $('mold-match-badge').style.color = match >= 80 ? '#22C55E' : match >= 55 ? '#FACC15' : '#FB7185';
 
-    // Target instrument crisp silhouette behind your fart
-    const tgt = engine.getTargetInstrumentPeaks(inst.role, 120);
-    const padX = 12;
+    // Target instrument crisp symmetric silhouette (above & beneath 0 line)
+    const tgt = engine.getTargetInstrumentPeaks(inst.role, 96);
+    const padX = 16;
     const plotW = Math.max(40, W - padX * 2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 1;
+    const maxAmp = Math.max(24, H * 0.36);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
     for (let i = 0; i < tgt.length; i++) {
       const x = padX + (i / (tgt.length - 1)) * plotW;
-      const bh = tgt[i] * H * 0.36;
+      const bh = tgt[i] * maxAmp;
       if (i === 0) ctx.moveTo(x, mid - bh); else ctx.lineTo(x, mid - bh);
     }
     for (let i = tgt.length - 1; i >= 0; i--) {
       const x = padX + (i / (tgt.length - 1)) * plotW;
-      const bh = tgt[i] * H * 0.36;
+      const bh = tgt[i] * maxAmp;
       ctx.lineTo(x, mid + bh);
     }
     ctx.closePath();
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillStyle = 'rgba(255,255,255,0.055)';
     ctx.fill();
     ctx.stroke();
+    ctx.setLineDash([]);
 
-    // Crisp Retina-sharp real baked fart waveform bars (1.5px clean, NO blur!)
+    // Crisp Retina-sharp real baked fart waveform bars (symmetric above & below 0 line)
     const baked = state.morphPeaks || (engine.getBakedEntry(inst) && engine.getBakedEntry(inst).peaks);
     if (baked) {
       const step = plotW / baked.length;
-      const barW = Math.max(1, Math.min(3, step * 0.65));
+      const barW = Math.max(1.2, Math.min(2.6, step * 0.62));
       ctx.fillStyle = role.color;
       for (let i = 0; i < baked.length; i++) {
         const x = padX + i * step;
-        const bh = Math.max(1.5, baked[i] * H * 0.36);
+        const bh = Math.max(1.2, baked[i] * maxAmp);
         ctx.fillRect(x, mid - bh, barW, bh * 2);
       }
     }
 
-    // Crisp draggable curve (Envelope or Pitch) — thin vector stroke + sharp nodes
+    // SYMMETRIC BIPOLAR MOLD CURVE (mirrored ABOVE & BENEATH the 0 line!)
     const isEnv = state.moldMode === 'envelope';
     const cur = isEnv ? (p.envelope || [1, 0.5, 0.2, 0.05, 0]) : (p.pitchCurve || [0, 0, 0, 0, 0]);
     const cCol = isEnv ? '#FACC15' : '#38BDF8';
-    const nodeX = (i) => padX + 8 + (i / (cur.length - 1)) * Math.max(20, plotW - 16);
-    const nodeY = (v) => isEnv ? H - 18 - clamp01(v) * (H - 44) : mid - Math.max(-1, Math.min(1, v)) * (H * 0.34);
+    const nodeX = (i) => padX + 6 + (i / (cur.length - 1)) * Math.max(20, plotW - 12);
 
-    ctx.strokeStyle = cCol;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    cur.forEach((v, i) => {
-      const x = nodeX(i), y = nodeY(v);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
+    if (isEnv) {
+      // Shaded acoustic mold tube between upper (+env) and lower (-env) edges
+      ctx.beginPath();
+      cur.forEach((v, i) => {
+        const x = nodeX(i), y = mid - clamp01(v) * maxAmp;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      for (let i = cur.length - 1; i >= 0; i--) {
+        ctx.lineTo(nodeX(i), mid + clamp01(cur[i]) * maxAmp);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.07)';
+      ctx.fill();
 
-    cur.forEach((v, i) => {
-      const x = nodeX(i), y = nodeY(v);
-      ctx.fillStyle = '#070C17';
+      // Upper edge (+env)
+      ctx.strokeStyle = cCol;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      cur.forEach((v, i) => {
+        const x = nodeX(i), y = mid - clamp01(v) * maxAmp;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Mirrored lower edge (-env)
+      ctx.beginPath();
+      cur.forEach((v, i) => {
+        const x = nodeX(i), y = mid + clamp01(v) * maxAmp;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Paired grip dots on BOTH top (+) and bottom (-) — drag either side to squeeze/expand!
+      cur.forEach((v, i) => {
+        const x = nodeX(i);
+        const dy = clamp01(v) * maxAmp;
+        // Subtle vertical squeeze link bar
+        ctx.strokeStyle = 'rgba(250,204,21,0.22)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, mid - dy); ctx.lineTo(x, mid + dy); ctx.stroke();
+
+        [mid - dy, mid + dy].forEach((y) => {
+          ctx.fillStyle = '#070C17';
+          ctx.strokeStyle = cCol;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = cCol;
+          ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
+        });
+      });
+    } else {
+      // Pitch mode: centered bipolar bend curve above/below 0 line
+      const pNodeY = (v) => mid - Math.max(-1, Math.min(1, v)) * maxAmp;
       ctx.strokeStyle = cCol;
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = cCol;
-      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
-    });
+      ctx.beginPath();
+      cur.forEach((v, i) => {
+        const x = nodeX(i), y = pNodeY(v);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      cur.forEach((v, i) => {
+        const x = nodeX(i), y = pNodeY(v);
+        ctx.fillStyle = '#070C17';
+        ctx.strokeStyle = cCol;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+    }
 
     // Morph playhead
     if (state.morphPlayhead >= 0) {
@@ -531,8 +585,14 @@
       if (dragIdx < 0) return;
       const pt = pos(e);
       const p = getInst(state.activeInstId).params;
-      if (state.moldMode === 'envelope') p.envelope[dragIdx] = clamp01((pt.h - 18 - pt.y) / Math.max(20, pt.h - 44));
-      else p.pitchCurve[dragIdx] = Math.max(-1, Math.min(1, (pt.h / 2 - pt.y) / Math.max(20, pt.h * 0.34)));
+      const mid = pt.h / 2;
+      const maxAmp = Math.max(24, pt.h * 0.36);
+      if (state.moldMode === 'envelope') {
+        // Symmetric drag: distance from the 0 centerline controls BOTH top (+) and bottom (-) edges!
+        p.envelope[dragIdx] = clamp01(Math.abs(pt.y - mid) / maxAmp);
+      } else {
+        p.pitchCurve[dragIdx] = Math.max(-1, Math.min(1, (mid - pt.y) / maxAmp));
+      }
       drawMoldScope();
     });
     const end = () => { if (dragIdx < 0) return; dragIdx = -1; scheduleBakeAndPlay(true); };
