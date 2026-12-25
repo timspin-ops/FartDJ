@@ -7,8 +7,8 @@
 
   const { ROLES, getWetnessInfo, computeTemplateMatch, interpolateParams, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS } = window.FartDJ;
 
-  const KEY_INST = 'fartdj_inst_v7';
-  const KEY_TRK = 'fartdj_trk_v7';
+  const KEY_INST = 'fartdj_inst_v8';
+  const KEY_TRK = 'fartdj_trk_v8';
   const engine = new FartSynthEngine();
 
   const state = {
@@ -32,6 +32,7 @@
     morphPeaks: null,
     morphPlayhead: -1,
     morphLabel: null,
+    sculptX: -1, // Active finger X highlight (0..1) while molding the wave directly!
 
     // DJ Decks
     djView: 'both',
@@ -481,6 +482,16 @@
       ctx.stroke();
     }
 
+    // Live vertical thumb beam right where you're touching the wave (100% intuitive feedback!)
+    if (state.sculptX >= 0) {
+      const sx = padX + state.sculptX * plotW;
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+      ctx.fillRect(sx - 18, 0, 36, H);
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+    }
+
     // Morph playhead
     if (state.morphPlayhead >= 0) {
       const px = padX + state.morphPlayhead * plotW;
@@ -500,39 +511,60 @@
 
   function bindMoldCanvas() {
     const canvas = $('canvas-mold');
-    let dragIdx = -1;
-    function pos(e) {
+    let active = false;
+    function applySculptAt(e) {
       const r = canvas.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
+      const padX = 14;
+      const plotW = Math.max(40, r.width - padX * 2);
+      const nx = Math.max(0, Math.min(1, (e.clientX - r.left - padX) / plotW));
+      const mid = r.height / 2;
+      const maxAmp = Math.max(24, r.height * 0.39);
+      const targetVal = clamp01(Math.abs(e.clientY - r.top - mid) / maxAmp);
+      const p = getInst(state.activeInstId).params;
+
+      state.sculptX = nx;
+      if (state.moldMode === 'envelope') {
+        // Smooth clay-thumb shaping: pull the wave height straight to your finger height!
+        if (!Array.isArray(p.envelope) || p.envelope.length !== 5) p.envelope = [1, 0.6, 0.3, 0.1, 0];
+        for (let i = 0; i < p.envelope.length; i++) {
+          const nodeX = i / (p.envelope.length - 1);
+          const dist = Math.abs(nx - nodeX);
+          if (dist < 0.34) {
+            const weight = Math.cos((dist / 0.34) * (Math.PI / 2));
+            p.envelope[i] = p.envelope[i] * (1 - weight) + targetVal * weight;
+          }
+        }
+      } else {
+        const pitchVal = Math.max(-1, Math.min(1, (mid - (e.clientY - r.top)) / maxAmp));
+        for (let i = 0; i < p.pitchCurve.length; i++) {
+          const nodeX = i / (p.pitchCurve.length - 1);
+          const dist = Math.abs(nx - nodeX);
+          if (dist < 0.34) {
+            const weight = Math.cos((dist / 0.34) * (Math.PI / 2));
+            p.pitchCurve[i] = p.pitchCurve[i] * (1 - weight) + pitchVal * weight;
+          }
+        }
+      }
+      // Re-bake live so the wave morphs RIGHT UNDER your finger as you drag!
+      engine.bakeInstrument(getInst(state.activeInstId));
+      drawMoldScope();
     }
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
-      const pt = pos(e);
-      const inst = getInst(state.activeInstId);
-      const cur = state.moldMode === 'envelope' ? inst.params.envelope : inst.params.pitchCurve;
-      let best = 0, bestD = Infinity;
-      for (let i = 0; i < cur.length; i++) {
-        const x = 20 + (i / (cur.length - 1)) * Math.max(20, pt.w - 40);
-        const d = Math.abs(pt.x - x);
-        if (d < bestD) { bestD = d; best = i; }
-      }
-      dragIdx = best;
+      active = true;
+      applySculptAt(e);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (dragIdx < 0) return;
-      const pt = pos(e);
-      const p = getInst(state.activeInstId).params;
-      const mid = pt.h / 2;
-      const maxAmp = Math.max(24, pt.h * 0.36);
-      if (state.moldMode === 'envelope') {
-        // Symmetric drag: distance from the 0 centerline controls BOTH top (+) and bottom (-) edges!
-        p.envelope[dragIdx] = clamp01(Math.abs(pt.y - mid) / maxAmp);
-      } else {
-        p.pitchCurve[dragIdx] = Math.max(-1, Math.min(1, (mid - pt.y) / maxAmp));
-      }
-      drawMoldScope();
+      if (!active) return;
+      applySculptAt(e);
     });
-    const end = () => { if (dragIdx < 0) return; dragIdx = -1; scheduleBakeAndPlay(true); };
+    const end = () => {
+      if (!active) return;
+      active = false;
+      state.sculptX = -1;
+      drawMoldScope();
+      scheduleBakeAndPlay(true);
+    };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
   }
