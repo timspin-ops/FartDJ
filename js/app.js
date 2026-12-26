@@ -1,40 +1,51 @@
 /**
- * FartDJ v3 Application Controller
- * Zero-Scroll • Icon-First • Sci-Fi Oscilloscope • Pre-Baked Buffer Engine • Side-by-Side DJ Booth
+ * FartDJ — Live Fart Pads + Beat Bus Edition
+ * Real farts are the front-and-center playable star; real club beats ride underneath as the bus!
  */
 (function () {
   'use strict';
 
-  const { ROLES, getWetnessInfo, computeTemplateMatch, interpolateParams, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS } = window.FartDJ;
-
-  const KEY_INST = 'fartdj_inst_v10';
-  const KEY_TRK = 'fartdj_trk_v10';
+  const { getWetnessInfo, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS } = window.FartDJ;
   const engine = new FartSynthEngine();
 
+  const KEY_PADS = 'fartdj_pads_v1';
+  const KEY_TRK = 'fartdj_bus_trk_v1';
+
+  // 8 iconic real farts loaded on the big center-stage pads by default!
+  const DEFAULT_PADS = [
+    { id: 'pad_0', name: 'Bullfrog', ico: '🐸', color: '#22C55E', sampleFilename: '558488__jixolros__small-realpoot110-bullfrog.wav', params: { trimStart: 0, trimEnd: 1, pitch: 0, decay: 0.45, stretch: 1.0, wetness: 0.42, drive: 0.18, oscillations: 0.65, filterType: 'lowpass', filterFreq: 3200, arpMode: 'off', envelope: [1, 0.95, 0.85, 0.6, 0.1], pitchCurve: [0, 0, 0, 0, 0] } },
+    { id: 'pad_1', name: 'Ripper', ico: '💥', color: '#F97316', sampleFilename: '846007__mellonius__ripper.wav', params: { trimStart: 0, trimEnd: 1, pitch: 0, decay: 0.42, stretch: 1.0, wetness: 0.35, drive: 0.28, oscillations: 0.55, filterType: 'lowpass', filterFreq: 3800, arpMode: 'off', envelope: [1, 0.95, 0.85, 0.55, 0.1], pitchCurve: [0, 0, 0, 0, 0] } },
+    { id: 'pad_2', name: 'Harley', ico: '🏍️', color: '#38BDF8', sampleFilename: '523930__moondogg__harley-davidson.m4a', params: { trimStart: 0, trimEnd: 1, pitch: -2, decay: 0.95, stretch: 1.0, wetness: 0.45, drive: 0.32, oscillations: 0.72, filterType: 'lowpass', filterFreq: 3000, arpMode: 'off', envelope: [1, 0.95, 0.88, 0.65, 0.15], pitchCurve: [0, 0, 0, 0, 0] } },
+    { id: 'pad_3', name: 'Big Poot', ico: '💣', color: '#8B5CF6', sampleFilename: '558128__jixolros__big-realpoot101.wav', params: { trimStart: 0, trimEnd: 1, pitch: -3, decay: 0.65, stretch: 1.0, wetness: 0.32, drive: 0.28, oscillations: 0.5, filterType: 'lowpass', filterFreq: 2600, arpMode: 'off', envelope: [1, 0.95, 0.85, 0.55, 0.1], pitchCurve: [0, 0, 0, 0, 0] } },
+    { id: 'pad_4', name: 'Skid', ico: '🎺', color: '#FACC15', sampleFilename: '525113__javonninathanotero__skiddingfart.wav', params: { trimStart: 0, trimEnd: 1, pitch: 2, decay: 0.55, stretch: 1.0, wetness: 0.3, drive: 0.22, oscillations: 0.6, filterType: 'lowpass', filterFreq: 3400, arpMode: 'up', envelope: [1, 0.9, 0.75, 0.45, 0.08], pitchCurve: [0, 0, 0, 0, 0] } },
+    { id: 'pad_5', name: 'Zort', ico: '⚡', color: '#FB7185', sampleFilename: '324451__baturkmez__zort2.mp3', params: { trimStart: 0, trimEnd: 1, pitch: 0, decay: 0.65, stretch: 1.0, wetness: 0.48, drive: 0.25, oscillations: 0.62, filterType: 'lowpass', filterFreq: 3600, arpMode: 'off', envelope: [1, 0.95, 0.8, 0.5, 0.1], pitchCurve: [0, 0, 0, 0, 0] } },
+    { id: 'pad_6', name: 'Chair', ico: '🪑', color: '#14B8A6', sampleFilename: '266450__ezcah__chair-fart.wav', params: { trimStart: 0, trimEnd: 1, pitch: 0, decay: 0.7, stretch: 1.0, wetness: 0.28, drive: 0.22, oscillations: 0.55, filterType: 'lowpass', filterFreq: 3200, arpMode: 'off', envelope: [1, 0.92, 0.82, 0.52, 0.1], pitchCurve: [0, 0, 0, 0, 0] } },
+    { id: 'pad_7', name: 'Classic', ico: '👑', color: '#E2E8F0', sampleFilename: '879761__binaryoptionsindicatorsignals__fart-classic.mp3', params: { trimStart: 0, trimEnd: 1, pitch: 0, decay: 0.35, stretch: 1.0, wetness: 0.25, drive: 0.2, oscillations: 0.5, filterType: 'lowpass', filterFreq: 4200, arpMode: 'off', envelope: [1, 0.9, 0.7, 0.4, 0.05], pitchCurve: [0, 0, 0, 0, 0] } },
+  ];
+
+  // Put Pure Real Beats FIRST so farts pop hilariously over real music!
+  const ORDERED_DEFAULT_TRACKS = [
+    ...DEFAULT_TRACKS.filter((t) => t.tag === 'NO FARTS'),
+    ...DEFAULT_TRACKS.filter((t) => t.tag !== 'NO FARTS'),
+  ];
+
   const state = {
-    tab: 'mold',
-    moldMode: 'envelope', // 'envelope' | 'pitch'
+    tab: 'pads',
     manifest: [],
-    instruments: loadStored(KEY_INST, DEFAULT_INSTRUMENTS),
-    tracks: loadStored(KEY_TRK, DEFAULT_TRACKS),
-    activeInstId: null,
+    instruments: clone(DEFAULT_INSTRUMENTS),
+    tracks: loadStored(KEY_TRK, ORDERED_DEFAULT_TRACKS),
+    pads: loadStored(KEY_PADS, DEFAULT_PADS),
+    selectedPadId: 'pad_0',
     activeTrackId: null,
     fartCat: 'short',
 
-    // Sequencer
-    seqPlaying: false,
-    seqStep: -1,
-    seqTimer: null,
-    seqPage: 0,
+    // Bus playback & live fart overdub
+    busPlaying: false,
+    busStep: -1,
+    busTimer: null,
+    overdub: false,
 
-    // Morph demo
-    morphActive: false,
-    morphPeaks: null,
-    morphPlayhead: -1,
-    morphLabel: null,
-    sculptX: -1, // Active finger X highlight (0..1) while molding the wave directly!
-
-    // DJ Decks
+    // DJ Booth
     djView: 'both',
     xfader: 0.5,
     decks: {
@@ -43,106 +54,63 @@
     },
   };
 
-  let bakeTimer = null;
   function $(id) { return document.getElementById(id); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-
   function loadStored(k, fb) {
-    try {
-      const r = localStorage.getItem(k);
-      if (r) { const p = JSON.parse(r); if (Array.isArray(p) && p.length) return p; }
-    } catch (_) {}
+    try { const r = localStorage.getItem(k); if (r) { const p = JSON.parse(r); if (Array.isArray(p) && p.length) return p; } } catch (_) {}
     return clone(fb);
   }
   function persist() {
     try {
-      localStorage.setItem(KEY_INST, JSON.stringify(state.instruments));
+      localStorage.setItem(KEY_PADS, JSON.stringify(state.pads));
       localStorage.setItem(KEY_TRK, JSON.stringify(state.tracks));
     } catch (_) {}
   }
-  function getInst(id) { return state.instruments.find((i) => i.id === id) || state.instruments[0]; }
+  function getPad(id) { return state.pads.find((p) => p.id === id) || state.pads[0]; }
+  function getInst(id) { return state.instruments.find((i) => i.id === id) || state.pads.find((p) => p.id === id) || state.instruments[0]; }
   function getTrack(id) { return state.tracks.find((t) => t.id === id) || state.tracks[0]; }
-
-  function fitCanvasDPR(canvas) {
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.max(20, Math.round(rect.width));
-    const h = Math.max(20, Math.round(rect.height));
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const bw = Math.round(w * dpr);
-    const bh = Math.round(h * dpr);
-    if (canvas.width !== bw || canvas.height !== bh) {
-      canvas.width = bw;
-      canvas.height = bh;
-    }
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return { ctx, W: w, H: h };
-  }
 
   function updateAudioPill(ok, label) {
     const el = $('audio-pill');
-    if (el) el.textContent = ok ? 'ON' : (label ? label.slice(0, 4).toUpperCase() : 'TAP');
+    if (el) el.textContent = ok ? 'ON' : (label ? String(label).slice(0, 4).toUpperCase() : 'TAP');
   }
 
   /* ================================================================
      INIT & SPLASH
   ================================================================ */
   async function init() {
-    const firstFart = state.instruments.find((i) => !i.isStudio) || state.instruments[0];
-    state.activeInstId = firstFart.id;
     state.activeTrackId = state.tracks[0].id;
     state.decks.A.trackId = state.tracks[0].id;
     state.decks.B.trackId = (state.tracks[1] || state.tracks[0]).id;
 
     engine.onAudioStateChange = (ok, s) => updateAudioPill(ok, s);
 
-    // Splash button unlocks iOS AudioContext synchronously + preloads default kit!
     $('btn-enter-studio').addEventListener('click', async () => {
       engine.unlockAudio();
       engine.playTestBeep();
       $('splash-screen').classList.add('hidden');
-      drawMoldScope();
-      drawWetnessDial();
-      drawVinyl('A');
-      drawVinyl('B');
-      await preloadDefaultKit();
+      drawVinyl('A'); drawVinyl('B');
+      await preloadAll();
     });
 
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) engine.setPlaybackAudioSession();
     });
 
-    // Re-fit Retina canvases cleanly on rotation or window resize (zero stretching/blur!)
-    const handleResize = () => {
-      if (state.tab === 'mold') { drawMoldScope(); drawWetnessDial(); }
-      if (state.tab === 'dj') { drawVinyl('A'); drawVinyl('B'); }
-    };
-    window.addEventListener('resize', handleResize);
-    window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
-
     bindNav();
-    bindMold();
-    bindMoldCanvas();
-    bindWetnessDial();
-    bindTracks();
+    bindPadsAndBus();
     bindDJ();
     bindModals();
 
-    renderRoles();
-    renderTrackSelect();
+    renderBusSelect();
+    renderStepDots();
+    renderPads();
+    syncPadStrip();
     renderDeckSelects();
-    renderMatrix();
-    drawWetnessDial();
-    syncTuneReadout();
 
     try {
       state.manifest = await engine.loadManifest();
-      renderRawDropdown();
       renderFartPickerGrid();
-      const inst = getInst(state.activeInstId);
-      $('mold-sample-name').textContent = inst.sampleName || 'Fart';
     } catch (e) {
       engine.lastError = String((e && e.message) || e);
       updateAudioPill(false, 'ERR');
@@ -151,15 +119,15 @@
     startAnimLoop();
   }
 
-  async function preloadDefaultKit() {
-    let ok = 0;
-    let fail = 0;
-    await Promise.all(state.instruments.map(async (inst) => {
+  async function preloadAll() {
+    let ok = 0, fail = 0;
+    const allItems = [...state.instruments, ...state.pads];
+    await Promise.all(allItems.map(async (item) => {
       try {
-        if (!inst.isStudio) {
-          await engine.loadSampleBuffer(inst.sampleFilename);
+        if (!item.isStudio && item.sampleFilename) {
+          await engine.loadSampleBuffer(item.sampleFilename);
         }
-        engine.bakeInstrument(inst);
+        engine.bakeInstrument(item);
         ok++;
       } catch (e) {
         fail++;
@@ -167,34 +135,21 @@
       }
     }));
     updateAudioPill(ok > 0, fail > 0 ? `${ok}/${ok + fail}` : 'ON');
-    drawMoldScope();
-  }
-
-  function scheduleBakeAndPlay(playAfter = false) {
-    const inst = getInst(state.activeInstId);
-    clearTimeout(bakeTimer);
-    bakeTimer = setTimeout(() => {
-      engine.bakeInstrument(inst);
-      drawMoldScope();
-      persist();
-      if (playAfter) engine.playInstrumentSync(inst, { solo: true });
-    }, 35);
   }
 
   /* ================================================================
-     NAVIGATION (Stops all playback on tab switch!)
+     NAV (Stops playback cleanly when switching Pads <-> DJ)
   ================================================================ */
   function stopAll() {
-    if (state.seqPlaying) stopSeq();
+    if (state.busPlaying) stopBus();
     ['A', 'B'].forEach((w) => {
       const d = state.decks[w];
       if (d.playing) {
         d.playing = false;
-        if (d.timer) { clearTimeout(d.timer); d.timer = null; }
+        clearTimeout(d.timer); d.timer = null;
         $(`btn-deck-${w.toLowerCase()}-play`).textContent = '▶';
       }
     });
-    state.morphActive = false;
   }
 
   function bindNav() {
@@ -208,7 +163,6 @@
           b.setAttribute('aria-selected', String(b === btn));
         });
         document.querySelectorAll('.fdj-panel').forEach((p) => p.classList.toggle('is-active', p.id === 'panel-' + t));
-        if (t === 'mold') { drawMoldScope(); drawWetnessDial(); }
         if (t === 'dj') { drawVinyl('A'); drawVinyl('B'); }
       });
     });
@@ -216,8 +170,8 @@
     $('btn-audio-beep').addEventListener('click', () => {
       const info = engine.playTestBeep();
       updateAudioPill(info.state === 'running' && info.loaded > 0, info.loaded > 0 ? 'ON' : `${info.loaded}`);
-      const first = state.instruments[0];
-      const played = engine.playInstrumentSync(first, { solo: true });
+      const p0 = state.pads[0];
+      const played = engine.playInstrumentSync(p0, { solo: true });
       if (!played || info.loaded === 0 || info.err) {
         alert(`Audio: ${info.state}\nManifest: ${info.manifest}\nLoaded: ${info.loaded}\nBaked: ${info.baked}\nFartPlayed: ${played}\nErr: ${info.err || 'none'}`);
       }
@@ -225,596 +179,187 @@
   }
 
   /* ================================================================
-     SCREEN 1: MOLD (SCI-FI OSCILLOSCOPE)
+     TAB 1: LIVE FART PADS + BEAT BUS
   ================================================================ */
-  function syncTuneReadout() {
-    const p = (getInst(state.activeInstId) || {}).params || {};
-    const st = Math.round(p.pitch || 0);
-    const el = $('val-tune-st');
-    if (el) el.textContent = `${st >= 0 ? '+' : ''}${st} st`;
-  }
+  function bindPadsAndBus() {
+    $('select-bus-track').addEventListener('change', (e) => {
+      state.activeTrackId = e.target.value;
+      $('val-bpm').textContent = getTrack(state.activeTrackId).bpm;
+      renderStepDots();
+    });
+    $('btn-bus-play').addEventListener('click', () => { if (state.busPlaying) stopBus(); else startBus(); });
+    $('btn-bpm-down').addEventListener('click', () => changeBpm(-3));
+    $('btn-bpm-up').addEventListener('click', () => changeBpm(3));
+    $('btn-bus-overdub').addEventListener('click', (e) => {
+      state.overdub = !state.overdub;
+      e.currentTarget.classList.toggle('is-on', state.overdub);
+      if (state.overdub && !state.busPlaying) startBus();
+    });
+    $('btn-bus-undo').addEventListener('click', () => {
+      const trk = getTrack(state.activeTrackId);
+      trk.lanes = trk.lanes.filter((l) => !l.isOverdub);
+      persist();
+      renderStepDots();
+    });
 
-  function bindMold() {
-    $('btn-tune-down').addEventListener('click', () => {
-      const p = getInst(state.activeInstId).params;
-      p.pitch = Math.max(-18, (p.pitch || 0) - 1);
-      syncTuneReadout();
-      scheduleBakeAndPlay(true);
-    });
-    $('btn-tune-up').addEventListener('click', () => {
-      const p = getInst(state.activeInstId).params;
-      p.pitch = Math.min(18, (p.pitch || 0) + 1);
-      syncTuneReadout();
-      scheduleBakeAndPlay(true);
-    });
-    document.querySelectorAll('.fdj-note-btn').forEach((b) => {
-      b.addEventListener('click', () => {
-        const inst = getInst(state.activeInstId);
-        const semi = Number(b.dataset.semi) || 0;
-        engine.playInstrumentSync(inst, { solo: true, semitoneOffset: semi });
-      });
-    });
-    $('btn-sample-prev').addEventListener('click', () => stepSpecimen(-1));
-    $('btn-sample-next').addEventListener('click', () => stepSpecimen(1));
-    $('btn-open-fart-picker').addEventListener('click', () => {
+    // Quick strip for selected pad
+    $('btn-pad-swap').addEventListener('click', () => {
+      $('picker-title').textContent = `Swap Fart on "${getPad(state.selectedPadId).name}"`;
       renderFartPickerGrid();
       $('modal-fart-picker').classList.remove('hidden');
     });
-
-    $('btn-audition-raw').addEventListener('click', () => {
-      engine.playRawSample(getInst(state.activeInstId).sampleFilename);
-    });
-    $('btn-audition-target').addEventListener('click', () => {
-      const role = getInst(state.activeInstId).role || 'kick';
-      const studioMap = { kick: 'studio_kick', snare: 'studio_snare', hihat: 'studio_hat', bongo: 'studio_rim', clap: 'studio_clap', bass: 'studio_bass', lead: 'studio_arp', riser: 'studio_crash' };
-      const tgt = state.instruments.find((i) => i.id === studioMap[role]) || state.instruments.find((i) => i.isStudio);
-      if (tgt) engine.playInstrumentSync(tgt, { solo: true });
-    });
-    $('btn-mold-preview').addEventListener('click', () => {
-      engine.playInstrument(getInst(state.activeInstId), { solo: true });
-    });
-    $('btn-morph-demo').addEventListener('click', runMorphDemo);
-    $('btn-mode-toggle').addEventListener('click', (e) => {
-      state.moldMode = state.moldMode === 'envelope' ? 'pitch' : 'envelope';
-      e.currentTarget.innerHTML = state.moldMode === 'envelope' ? '∿<span>Shape</span>' : '↗<span>Pitch</span>';
-      drawMoldScope();
-    });
-    $('btn-stretch-pull').addEventListener('click', () => {
-      const p = getInst(state.activeInstId).params;
-      p.stretch = Math.min(2.1, (p.stretch ?? 1.0) + 0.22);
-      p.squeeze = Math.max(0, (p.squeeze ?? 0.3) - 0.14);
-      p.trimEnd = Math.min(1, (p.trimEnd ?? 0.6) + 0.12);
-      scheduleBakeAndPlay(true);
-    });
-    $('btn-squeeze-tight').addEventListener('click', () => {
-      const p = getInst(state.activeInstId).params;
-      p.squeeze = Math.min(1, (p.squeeze ?? 0.3) + 0.22);
-      p.stretch = Math.max(0.55, (p.stretch ?? 1.0) - 0.12);
-      if ((p.trimEnd ?? 1) - (p.trimStart ?? 0) > 0.26) p.trimEnd -= 0.12;
-      scheduleBakeAndPlay(true);
-    });
-    $('btn-keep-osc').addEventListener('click', (e) => {
-      const p = getInst(state.activeInstId).params;
-      const hi = (p.oscillations ?? 0.5) < 0.72;
-      p.oscillations = hi ? 0.92 : 0.25;
-      e.currentTarget.classList.toggle('is-on', hi);
-      scheduleBakeAndPlay(true);
-    });
-    $('btn-autofit-tpl').addEventListener('click', () => {
-      const inst = getInst(state.activeInstId);
-      const r = ROLES[inst.role] || ROLES.kick;
-      inst.params.envelope = clone(r.targetCurve);
-      inst.params.pitchCurve = clone(r.targetPitch);
-      inst.params.trimStart = r.defaults.trimStart;
-      inst.params.trimEnd = r.defaults.trimEnd;
-      inst.params.decay = r.defaults.decay;
-      inst.params.squeeze = r.defaults.squeeze;
-      inst.params.warp = 0;
-      const tgtDur = getTargetDurationSec(inst.role);
-      const baseD = Math.max(0.07, inst.params.decay);
-      inst.params.stretch = Math.max(0.35, Math.min(2.4, tgtDur / baseD));
-      scheduleBakeAndPlay(true);
-    });
-    $('btn-arp-toggle').addEventListener('click', (e) => {
-      const p = getInst(state.activeInstId).params;
-      const modes = ['off', 'up', 'down', 'bounce'];
-      const labels = { off: 'Arp', up: 'Arp ↑', down: 'Arp ↓', bounce: 'Arp ⇅' };
-      const cur = p.arpMode || 'off';
-      const next = modes[(modes.indexOf(cur) + 1) % modes.length];
-      p.arpMode = next;
-      e.currentTarget.classList.toggle('is-on', next !== 'off');
-      e.currentTarget.innerHTML = `🎼<span>${labels[next]}</span>`;
-      persist();
-      engine.playInstrumentSync(getInst(state.activeInstId), { solo: true });
-    });
-    $('btn-save-inst').addEventListener('click', () => {
-      const copy = clone(getInst(state.activeInstId));
-      copy.id = 'inst_' + Date.now();
-      copy.name = copy.name.replace(/ Mod$/, '') + ' Mod';
-      state.instruments.push(copy);
-      state.activeInstId = copy.id;
-      engine.bakeInstrument(copy);
-      persist();
-      renderAddSoundGrid();
-      engine.playInstrumentSync(copy, { solo: true });
-    });
-  }
-
-  async function stepSpecimen(dir) {
-    if (!state.manifest.length) return;
-    const inst = getInst(state.activeInstId);
-    const idx = Math.max(0, state.manifest.findIndex((s) => s.filename === inst.sampleFilename));
-    const next = state.manifest[(idx + dir + state.manifest.length) % state.manifest.length];
-    await pickSpecimen(next);
-  }
-
-  async function pickSpecimen(sample) {
-    const inst = getInst(state.activeInstId);
-    inst.sampleFilename = sample.filename;
-    inst.sampleName = sample.name;
-    $('mold-sample-name').textContent = sample.name;
-    try {
-      await engine.loadSampleBuffer(sample.filename);
-      engine.bakeInstrument(inst);
-      drawMoldScope();
-      persist();
-      engine.playInstrumentSync(inst, { solo: true });
-    } catch (_) {}
-  }
-
-  function renderRoles() {
-    const wrap = $('role-strip');
-    wrap.innerHTML = '';
-    const inst = getInst(state.activeInstId);
-    Object.values(ROLES).forEach((role) => {
-      const b = document.createElement('button');
-      b.className = 'fdj-role-pill' + (inst.role === role.id ? ' is-active' : '');
-      b.style.borderColor = inst.role === role.id ? role.color : '';
-      b.textContent = role.icon;
-      b.title = role.label;
-      b.addEventListener('click', async () => {
-        inst.role = role.id;
-        inst.params = clone(role.defaults);
-        renderRoles();
-        drawWetnessDial();
-        await engine.playInstrument(inst, { solo: true });
-        drawMoldScope();
-        persist();
-      });
-      wrap.appendChild(b);
-    });
-  }
-
-  async function runMorphDemo() {
-    if (state.morphActive) return;
-    state.morphActive = true;
-    const inst = getInst(state.activeInstId);
-    const role = ROLES[inst.role] || ROLES.kick;
-    const steps = [0.0, 0.25, 0.5, 0.75, 1.0];
-    try {
-      const raw = await engine.loadSampleBuffer(inst.sampleFilename);
-      for (const t of steps) {
-        if (!state.morphActive) break;
-        const p = interpolateParams(inst.params, t);
-        state.morphLabel = `${Math.round(t * 100)}% ${role.short}`;
-        const buf = await engine.playInstrument(inst, { solo: true, rawBuffer: raw, paramsOverride: p });
-        if (buf && buf.getChannelData) state.morphPeaks = engine.computePeaksFromBuffer(buf, 110);
-        const start = performance.now();
-        while (performance.now() - start < 480 && state.morphActive) {
-          state.morphPlayhead = Math.min(1, (performance.now() - start) / 480);
-          drawMoldScope();
-          await new Promise((r) => requestAnimationFrame(r));
-        }
-        state.morphPlayhead = -1;
-        await new Promise((r) => setTimeout(r, 140));
-      }
-    } finally {
-      state.morphActive = false;
-      state.morphPeaks = null;
-      state.morphPlayhead = -1;
-      state.morphLabel = null;
-      drawMoldScope();
-    }
-  }
-
-  function getTargetDurationSec(roleId) {
-    return roleId === 'hihat' ? 0.12 : roleId === 'kick' ? 0.28 : roleId === 'snare' ? 0.24 : roleId === 'bongo' ? 0.22 : roleId === 'clap' ? 0.26 : roleId === 'bass' ? 0.56 : roleId === 'lead' ? 0.52 : 1.05;
-  }
-
-  function getActiveDurationSec(p) {
-    const stretch = Math.max(0.35, Math.min(2.4, p.stretch != null ? p.stretch : 1.0));
-    const decay = Math.max(0.07, Math.min(2.0, p.decay || 0.35));
-    return Math.max(0.07, Math.min(2.2, decay * stretch));
-  }
-
-  function drawMoldScope() {
-    const canvas = $('canvas-mold');
-    const fit = fitCanvasDPR(canvas);
-    if (!fit) return;
-    const { ctx, W, H } = fit;
-    const mid = H / 2;
-    const inst = getInst(state.activeInstId);
-    const role = ROLES[inst.role] || ROLES.kick;
-    const p = inst.params;
-
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#050A14';
-    ctx.fillRect(0, 0, W, H);
-
-    // LOCKED steady time ruler per role (zero rubbery auto-zoom while dragging!)
-    const padX = 18;
-    const plotW = Math.max(40, W - padX * 2);
-    const maxAmp = Math.max(24, H * 0.34);
-    const tgtDur = getTargetDurationSec(inst.role);
-    const curDur = getActiveDurationSec(p);
-    const scopeMaxDur = Math.max(0.55, tgtDur * 2.1);
-    const durToW = (sec) => Math.max(24, Math.min(plotW, (sec / scopeMaxDur) * plotW));
-
-    const tgtW = durToW(tgtDur);
-    const curW = durToW(curDur);
-    state._lastScopeMetrics = { padX, plotW, scopeMaxDur, curW, tgtDur, curDur };
-
-    // Time ticks along bottom (e.g. 0 ms, 250 ms, 500 ms...)
-    ctx.strokeStyle = 'rgba(56,189,248,0.08)';
-    ctx.fillStyle = 'rgba(148,163,184,0.68)';
-    ctx.font = '700 9.5px Plus Jakarta Sans, sans-serif';
-    ctx.textAlign = 'center';
-    const ticks = 4;
-    for (let i = 0; i <= ticks; i++) {
-      const gx = padX + (i / ticks) * plotW;
-      ctx.beginPath(); ctx.moveTo(gx, 16); ctx.lineTo(gx, H - 16); ctx.stroke();
-      ctx.fillText(`${Math.round((i / ticks) * scopeMaxDur * 1000)}ms`, gx, H - 4);
-    }
-    ctx.strokeStyle = 'rgba(56,189,248,0.28)';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, Math.round(mid) + 0.5); ctx.lineTo(W, Math.round(mid) + 0.5); ctx.stroke();
-
-    // Update HUD labels
-    const match = Math.max(0, Math.min(100, Math.round((1 - Math.abs(curDur - tgtDur) / Math.max(tgtDur, 0.35)) * 100)));
-    $('hud-wave-lbl').textContent = `${Math.round(curDur * 1000)}ms ${role.short}`;
-    $('hud-wave-lbl').style.color = role.color;
-    $('mold-match-badge').textContent = `${match}% FIT`;
-    $('mold-match-badge').style.color = match >= 82 ? '#22C55E' : match >= 55 ? '#FACC15' : '#FB7185';
-
-    // BRIGHT Target Instrument Silhouette plotted at its REAL duration (tgtW)!
-    const tgt = engine.getTargetInstrumentPeaks(inst.role, 80);
-    ctx.strokeStyle = 'rgba(255,255,255,0.82)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (let i = 0; i < tgt.length; i++) {
-      const x = padX + (i / (tgt.length - 1)) * tgtW;
-      const bh = tgt[i] * maxAmp;
-      if (i === 0) ctx.moveTo(x, mid - bh); else ctx.lineTo(x, mid - bh);
-    }
-    for (let i = tgt.length - 1; i >= 0; i--) {
-      const x = padX + (i / (tgt.length - 1)) * tgtW;
-      const bh = tgt[i] * maxAmp;
-      ctx.lineTo(x, mid + bh);
-    }
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fill();
-    ctx.stroke();
-
-    // ACTUAL BAKED FART WAVE plotted at its REAL squeezed/stretched duration (curW)!
-    const baked = state.morphPeaks || (engine.getBakedEntry(inst) && engine.getBakedEntry(inst).peaks);
-    if (baked) {
-      const step = curW / baked.length;
-      const barW = Math.max(1.2, Math.min(2.8, step * 0.68));
-      ctx.fillStyle = role.color;
-      for (let i = 0; i < baked.length; i++) {
-        const x = padX + i * step;
-        const bh = Math.max(1.5, baked[i] * maxAmp);
-        ctx.fillRect(x, mid - bh, barW, bh * 2);
-      }
-    }
-
-    // DRAGGABLE RIGHT SQUEEZE/STRETCH HANDLE (pull left = squeeze tight, pull right = stretch long!)
-    const handleX = padX + curW;
-    ctx.strokeStyle = '#FACC15';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(handleX, 20); ctx.lineTo(handleX, H - 18); ctx.stroke();
-
-    ctx.fillStyle = '#FACC15';
-    const gripY = mid - 22;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(handleX - 11, gripY, 22, 44, 7);
-    else ctx.rect(handleX - 11, gripY, 22, 44);
-    ctx.fill();
-    ctx.fillStyle = '#090F1A';
-    ctx.font = '800 13px Plus Jakarta Sans, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('⇄', handleX, mid);
-    ctx.textBaseline = 'alphabetic';
-
-    // Clear 1-line guided coaching cue right on the scope!
-    const diffRatio = (curDur - tgtDur) / Math.max(0.12, tgtDur);
-    const guideText = state.sculptModeLabel
-      || (diffRatio > 0.16 ? `Drag ⇄ LEFT to match ${role.label}` : diffRatio < -0.16 ? `Drag ⇄ RIGHT to match ${role.label}` : `✓ Matched ${role.label}! Tap Play or 🎯 Target`);
-    ctx.fillStyle = 'rgba(7,12,23,0.86)';
-    ctx.fillRect(padX + 2, 22, Math.min(plotW - 4, 240), 20);
-    ctx.fillStyle = Math.abs(diffRatio) <= 0.16 && !state.sculptModeLabel ? '#22C55E' : '#FACC15';
-    ctx.font = '800 10px Plus Jakarta Sans, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(guideText, padX + 8, 35);
-
-    // Morph playhead
-    if (state.morphPlayhead >= 0) {
-      const px = padX + state.morphPlayhead * curW;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(px, 16); ctx.lineTo(px, H - 16); ctx.stroke();
-    }
-    if (state.morphLabel) {
-      ctx.fillStyle = 'rgba(7,12,23,0.90)';
-      ctx.fillRect(W / 2 - 58, H - 42, 116, 22);
-      ctx.fillStyle = '#FACC15';
-      ctx.font = '800 11px Plus Jakarta Sans, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(state.morphLabel, W / 2, H - 27);
-    }
-  }
-
-  function bindMoldCanvas() {
-    const canvas = $('canvas-mold');
-    const pointers = new Map();
-    let dragMode = null; // 'edge' | 'body' | 'pinch'
-    let startX = 0, startY = 0, startStretch = 1, startWarp = 0, startDrive = 0.25, startPinchDist = 0;
-
-    function refreshLive() {
-      engine.bakeInstrument(getInst(state.activeInstId));
-      drawMoldScope();
-    }
-
-    canvas.addEventListener('pointerdown', (e) => {
-      canvas.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const p = getInst(state.activeInstId).params;
-
-      if (pointers.size === 2) {
-        const pts = Array.from(pointers.values());
-        startPinchDist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
-        startStretch = p.stretch ?? 1.0;
-        dragMode = 'pinch';
-        state.sculptModeLabel = 'PINCH: SQUEEZE / PULL';
-        return;
-      }
-
-      const r = canvas.getBoundingClientRect();
-      const lx = e.clientX - r.left;
-      const m = state._lastScopeMetrics || { padX: 18, curW: r.width * 0.6 };
-      const handleX = m.padX + m.curW;
-      startX = e.clientX;
-      startY = e.clientY;
-      startStretch = p.stretch ?? 1.0;
-      startWarp = p.warp ?? 0;
-      startDrive = p.drive ?? 0.25;
-
-      // Within 34px of the yellow ⇄ handle -> TRUE Accordion Squeeze/Stretch!
-      if (Math.abs(lx - handleX) <= 36) {
-        dragMode = 'edge';
-        state.sculptModeLabel = 'SQUEEZE ⇄ STRETCH';
-      } else {
-        // Grab inside the wave body -> Horizontal Time-Warp + Vertical Thickness/Drive!
-        dragMode = 'body';
-        state.sculptModeLabel = 'WARP ⇄  •  THICK ↕';
-      }
-      drawMoldScope();
-    });
-
-    canvas.addEventListener('pointermove', (e) => {
-      if (!pointers.has(e.pointerId)) return;
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const p = getInst(state.activeInstId).params;
-
-      if (dragMode === 'pinch' && pointers.size >= 2) {
-        const pts = Array.from(pointers.values());
-        const d = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
-        p.stretch = Math.max(0.35, Math.min(2.4, startStretch * (d / startPinchDist)));
-        p.squeeze = p.stretch < 1 ? Math.min(1, (1 - p.stretch) * 1.1) : 0;
-        state.sculptModeLabel = `STRETCH ${Math.round(p.stretch * 100)}%`;
-        refreshLive();
-        return;
-      }
-
-      if (dragMode === 'edge') {
-        const m = state._lastScopeMetrics || { plotW: 300, scopeMaxDur: 0.8 };
-        const dx = e.clientX - startX;
-        const deltaDur = (dx / Math.max(60, m.plotW)) * m.scopeMaxDur;
-        const decay = Math.max(0.07, p.decay || 0.35);
-        const nextStretch = Math.max(0.35, Math.min(2.4, startStretch + deltaDur / decay));
-        p.stretch = nextStretch;
-        p.squeeze = nextStretch < 1 ? Math.min(0.85, (1 - nextStretch) * 0.9) : 0;
-        state.sculptModeLabel = `${Math.round(getActiveDurationSec(p) * 1000)}ms (${Math.round(nextStretch * 100)}%)`;
-        refreshLive();
-      } else if (dragMode === 'body') {
-        const dx = e.clientX - startX;
-        const dy = startY - e.clientY;
-        p.warp = Math.max(-0.55, Math.min(0.55, startWarp + dx / 180));
-        p.drive = Math.max(0, Math.min(1, startDrive + dy / 140));
-        state.sculptModeLabel = `WARP ${Math.round(p.warp * 100)}% • DRIVE ${Math.round(p.drive * 100)}%`;
-        refreshLive();
-      }
-    });
-
-    const end = (e) => {
-      pointers.delete(e.pointerId);
-      if (pointers.size === 0 && dragMode) {
-        dragMode = null;
-        state.sculptModeLabel = null;
-        drawMoldScope();
-        scheduleBakeAndPlay(true);
-      }
-    };
-    canvas.addEventListener('pointerup', end);
-    canvas.addEventListener('pointercancel', end);
-  }
-
-  function drawWetnessDial() {
-    const c = $('canvas-wetness-dial');
-    const fit = fitCanvasDPR(c);
-    if (!fit) return;
-    const { ctx, W, H } = fit;
-    const cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.39;
-    const w = clamp01(getInst(state.activeInstId).params.wetness || 0);
-    const info = getWetnessInfo(w);
-    ctx.clearRect(0, 0, W, H);
-    const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
-    ctx.lineCap = 'round'; ctx.lineWidth = 8;
-    ctx.strokeStyle = '#1E293B'; ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.stroke();
-    ctx.strokeStyle = info.color; ctx.beginPath(); ctx.arc(cx, cy, r, a0, a0 + w * (a1 - a0)); ctx.stroke();
-    ctx.fillStyle = info.color; ctx.font = '800 17px Plus Jakarta Sans, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(`${Math.round(w * 100)}`, cx, cy);
-    $('wetness-label').textContent = info.label;
-    $('wetness-label').style.color = info.color;
-  }
-
-  function bindWetnessDial() {
-    const c = $('canvas-wetness-dial');
-    let on = false, y0 = 0, v0 = 0;
-    c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); on = true; y0 = e.clientY; v0 = clamp01(getInst(state.activeInstId).params.wetness || 0); });
-    c.addEventListener('pointermove', (e) => {
-      if (!on) return;
-      getInst(state.activeInstId).params.wetness = clamp01(v0 + (y0 - e.clientY) / 100);
-      drawWetnessDial();
-    });
-    const end = () => { if (!on) return; on = false; scheduleBakeAndPlay(true); };
-    c.addEventListener('pointerup', end);
-    c.addEventListener('pointercancel', end);
-  }
-
-  /* ================================================================
-     SCREEN 2: TRACKS (STRICT 1 ROW PER INSTRUMENT)
-  ================================================================ */
-  function bindTracks() {
-    $('select-track').addEventListener('change', (e) => { state.activeTrackId = e.target.value; syncBpm(); renderMatrix(); });
-    $('btn-seq-play').addEventListener('click', toggleSeq);
-    $('btn-bpm-down').addEventListener('click', () => changeBpm(-3));
-    $('btn-bpm-up').addEventListener('click', () => changeBpm(3));
-    document.querySelectorAll('.fdj-page-seg .fdj-seg-btn').forEach((b) => {
+    $('btn-tune-down').addEventListener('click', () => tunePad(-1));
+    $('btn-tune-up').addEventListener('click', () => tunePad(1));
+    document.querySelectorAll('.fdj-note-btn').forEach((b) => {
       b.addEventListener('click', () => {
-        state.seqPage = Number(b.dataset.page);
-        document.querySelectorAll('.fdj-page-seg .fdj-seg-btn').forEach((x) => x.classList.toggle('is-active', x === b));
-        renderMatrix();
+        const pad = getPad(state.selectedPadId);
+        const semi = Number(b.dataset.semi) || 0;
+        engine.playInstrumentSync(pad, { solo: true, semitoneOffset: semi });
+        recordOverdubIfArmed(pad, semi);
       });
     });
-    $('btn-open-sound-modal').addEventListener('click', () => { renderAddSoundGrid(); $('modal-add-sound').classList.remove('hidden'); });
-    $('btn-open-trk-menu').addEventListener('click', () => $('modal-trk-menu').classList.remove('hidden'));
-    $('btn-add-raw-lane').addEventListener('click', addRawLane);
-    $('btn-track-new').addEventListener('click', () => {
-      const id = 'trk_' + Date.now();
-      const empty = () => Array.from({ length: 16 }, () => ({ active: false, velocity: 0.92, semi: 0 }));
-      state.tracks.push({ id, name: `Beat ${state.tracks.length + 1}`, bpm: 118, length: 16, lanes: [{ instId: state.instruments[0].id, mute: false, steps: empty() }, { instId: state.instruments[1].id, mute: false, steps: empty() }, { instId: state.instruments[2].id, mute: false, steps: empty() }] });
-      state.activeTrackId = id; persist(); renderTrackSelect(); renderDeckSelects(); renderMatrix(); $('modal-trk-menu').classList.add('hidden');
+    $('btn-pad-arp').addEventListener('click', () => {
+      const pad = getPad(state.selectedPadId);
+      const modes = ['off', 'up', 'down', 'bounce'];
+      pad.params.arpMode = modes[(modes.indexOf(pad.params.arpMode || 'off') + 1) % modes.length];
+      syncPadStrip(); persist();
+      engine.playInstrumentSync(pad, { solo: true });
     });
-    $('btn-track-dup').addEventListener('click', () => {
-      const copy = clone(getTrack(state.activeTrackId));
-      copy.id = 'trk_' + Date.now(); copy.name += ' 2';
-      state.tracks.push(copy); state.activeTrackId = copy.id; persist(); renderTrackSelect(); renderDeckSelects(); renderMatrix(); $('modal-trk-menu').classList.add('hidden');
+    $('btn-pad-wet').addEventListener('click', () => {
+      const pad = getPad(state.selectedPadId);
+      const levels = [0.05, 0.30, 0.55, 0.78, 0.96];
+      const cur = pad.params.wetness || 0;
+      const next = levels.find((l) => l > cur + 0.08) ?? levels[0];
+      pad.params.wetness = next;
+      engine.bakeInstrument(pad);
+      syncPadStrip(); persist();
+      engine.playInstrumentSync(pad, { solo: true });
     });
-    $('btn-track-del').addEventListener('click', () => {
-      if (state.tracks.length <= 1) return;
-      const idx = state.tracks.findIndex((t) => t.id === state.activeTrackId);
-      if (idx > -1) state.tracks.splice(idx, 1);
-      state.activeTrackId = state.tracks[0].id;
-      if (state.decks.A.trackId && !state.tracks.some((t) => t.id === state.decks.A.trackId)) state.decks.A.trackId = state.tracks[0].id;
-      if (state.decks.B.trackId && !state.tracks.some((t) => t.id === state.decks.B.trackId)) state.decks.B.trackId = (state.tracks[1] || state.tracks[0]).id;
-      persist(); renderTrackSelect(); renderDeckSelects(); renderMatrix(); $('modal-trk-menu').classList.add('hidden');
-    });
-    $('btn-track-clear').addEventListener('click', () => {
-      getTrack(state.activeTrackId).lanes.forEach((l) => l.steps.forEach((s) => { s.active = false; }));
-      persist(); renderMatrix(); $('modal-trk-menu').classList.add('hidden');
-    });
-    $('btn-send-deck-a').addEventListener('click', () => sendToDeck('A'));
-    $('btn-send-deck-b').addEventListener('click', () => sendToDeck('B'));
+    $('btn-pad-sculpt').addEventListener('click', openSculptModal);
+  }
+
+  function tunePad(delta) {
+    const pad = getPad(state.selectedPadId);
+    pad.params.pitch = Math.max(-18, Math.min(18, (pad.params.pitch || 0) + delta));
+    engine.bakeInstrument(pad);
+    syncPadStrip(); persist();
+    engine.playInstrumentSync(pad, { solo: true });
   }
 
   function changeBpm(d) {
     const trk = getTrack(state.activeTrackId);
-    trk.bpm = Math.max(70, Math.min(165, (trk.bpm || 118) + d));
-    $('val-bpm').textContent = trk.bpm; persist();
-    if (state.seqPlaying) { stopSeq(); startSeq(); }
+    trk.bpm = Math.max(70, Math.min(165, (trk.bpm || 120) + d));
+    $('val-bpm').textContent = trk.bpm;
+    persist();
   }
-  function sendToDeck(w) {
-    state.decks[w].trackId = state.activeTrackId;
-    renderDeckSelects();
-    $('modal-trk-menu').classList.add('hidden');
-    document.querySelector('.fdj-nav-btn[data-tab="dj"]').click();
-  }
-  function renderTrackSelect() {
-    const sel = $('select-track'); sel.innerHTML = '';
-    state.tracks.forEach((t) => { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; if (t.id === state.activeTrackId) o.selected = true; sel.appendChild(o); });
-    syncBpm();
-  }
-  function syncBpm() { $('val-bpm').textContent = getTrack(state.activeTrackId).bpm; }
 
-  function renderMatrix() {
+  function renderBusSelect() {
+    const sel = $('select-bus-track'); sel.innerHTML = '';
+    state.tracks.forEach((t) => {
+      const o = document.createElement('option');
+      o.value = t.id;
+      o.textContent = `${t.tag === 'NO FARTS' ? '🎵 ' : '💨 '}${t.name}`;
+      if (t.id === state.activeTrackId) o.selected = true;
+      sel.appendChild(o);
+    });
+    $('val-bpm').textContent = getTrack(state.activeTrackId).bpm;
+  }
+
+  function renderStepDots() {
+    const wrap = $('bus-step-dots'); wrap.innerHTML = '';
     const trk = getTrack(state.activeTrackId);
-    const wrap = $('seq-matrix'); wrap.innerHTML = '';
-    trk.lanes.forEach((lane) => {
-      const inst = getInst(lane.instId);
-      const role = ROLES[inst.role] || ROLES.kick;
-      const row = document.createElement('div'); row.className = 'fdj-lane';
-      const badge = document.createElement('button');
-      badge.className = 'fdj-lane-badge' + (lane.mute ? ' is-muted' : '');
-      badge.style.borderLeft = `4px solid ${role.color}`;
-      badge.textContent = role.icon;
-      badge.title = `${inst.name} (tap to mute/unmute)`;
-      badge.addEventListener('click', () => {
-        lane.mute = !lane.mute;
-        if (!lane.mute) engine.playInstrumentSync(inst);
-        renderMatrix(); persist();
-      });
-      const steps = document.createElement('div'); steps.className = 'fdj-steps';
-      for (let s = 0; s < 16; s++) {
-        const cell = lane.steps[s] || (lane.steps[s] = { active: false, velocity: 0.92, semi: 0 });
-        const b = document.createElement('button');
-        b.className = 'fdj-step' + (s % 4 === 0 ? ' is-beat-start' : '') + (cell.active ? ' is-active' : '') + (cell.active && cell.velocity > 1.05 ? ' is-accent' : '') + (s === state.seqStep ? ' is-playhead' : '') + (Math.floor(s / 8) !== state.seqPage ? ' is-page-hidden' : '');
-        b.dataset.step = String(s);
-        if (cell.active) b.style.background = role.color;
-        b.addEventListener('click', () => {
-          cell.active = !cell.active;
-          if (cell.active) engine.playInstrumentSync(inst, { semitoneOffset: cell.semi || 0 });
-          renderMatrix(); persist();
+    for (let s = 0; s < 16; s++) {
+      const d = document.createElement('div');
+      const hasFart = trk.lanes.some((l) => l.isOverdub && l.steps[s] && l.steps[s].active);
+      d.className = 'fdj-dot' + (s % 4 === 0 ? ' is-beat' : '') + (hasFart ? ' is-has-fart' : '') + (s === state.busStep ? ' is-now' : '');
+      d.dataset.s = String(s);
+      wrap.appendChild(d);
+    }
+  }
+
+  function renderPads() {
+    const grid = $('fart-pad-grid'); grid.innerHTML = '';
+    state.pads.forEach((pad) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fdj-fart-pad' + (pad.id === state.selectedPadId ? ' is-selected' : '');
+      btn.style.background = `linear-gradient(145deg, ${pad.color}33, #0E1729)`;
+      btn.style.borderColor = pad.id === state.selectedPadId ? '#FACC15' : pad.color;
+      const wet = getWetnessInfo(pad.params.wetness || 0);
+      const arpTag = pad.params.arpMode && pad.params.arpMode !== 'off' ? ' • ARP' : '';
+      btn.innerHTML = `
+        <span class="fdj-fart-pad-ico">${pad.ico}</span>
+        <span class="fdj-fart-pad-name">${pad.name}</span>
+        <span class="fdj-fart-pad-meta" style="color:${pad.color}">${wet.label}${arpTag}</span>
+      `;
+      btn.addEventListener('pointerdown', () => {
+        state.selectedPadId = pad.id;
+        syncPadStrip();
+        document.querySelectorAll('.fdj-fart-pad').forEach((x) => {
+          x.classList.toggle('is-selected', x === btn);
         });
-        steps.appendChild(b);
-      }
-      row.appendChild(badge); row.appendChild(steps); wrap.appendChild(row);
+        btn.classList.add('is-hit');
+        setTimeout(() => btn.classList.remove('is-hit'), 110);
+        engine.playInstrumentSync(pad, { solo: true });
+        recordOverdubIfArmed(pad, 0);
+      });
+      grid.appendChild(btn);
     });
   }
 
-  function toggleSeq() { if (state.seqPlaying) stopSeq(); else startSeq(); }
-  function startSeq() {
-    engine.unlockAudio();
-    state.seqPlaying = true; state.seqStep = -1;
-    $('btn-seq-play').textContent = '■';
-    tickSeq();
-  }
-  function tickSeq() {
-    if (!state.seqPlaying) return;
+  function recordOverdubIfArmed(pad, semi = 0) {
+    if (!state.overdub || !state.busPlaying || state.busStep < 0) return;
     const trk = getTrack(state.activeTrackId);
-    state.seqStep = (state.seqStep + 1) % 16;
-    const s = state.seqStep;
-    document.querySelectorAll('#seq-matrix .fdj-step').forEach((el) => el.classList.toggle('is-playhead', Number(el.dataset.step) === s));
+    let lane = trk.lanes.find((l) => l.isOverdub && l.instId === pad.id);
+    if (!lane) {
+      lane = { instId: pad.id, isOverdub: true, mute: false, steps: Array.from({ length: 16 }, () => ({ active: false, velocity: 1.0, semi: 0 })) };
+      trk.lanes.push(lane);
+    }
+    lane.steps[state.busStep] = { active: true, velocity: 1.05, semi };
+    persist();
+    renderStepDots();
+  }
+
+  function syncPadStrip() {
+    const pad = getPad(state.selectedPadId);
+    const st = Math.round(pad.params.pitch || 0);
+    $('val-tune-st').textContent = `${st >= 0 ? '+' : ''}${st}`;
+    const arpLabels = { off: 'Arp', up: '↑', down: '↓', bounce: '⇅' };
+    $('lbl-pad-arp').textContent = arpLabels[pad.params.arpMode || 'off'];
+    $('btn-pad-arp').classList.toggle('is-on', (pad.params.arpMode || 'off') !== 'off');
+    $('lbl-pad-wet').textContent = getWetnessInfo(pad.params.wetness || 0).label;
+  }
+
+  function startBus() {
+    engine.unlockAudio();
+    state.busPlaying = true; state.busStep = -1;
+    $('btn-bus-play').textContent = '■ Stop';
+    tickBus();
+  }
+  function tickBus() {
+    if (!state.busPlaying) return;
+    const trk = getTrack(state.activeTrackId);
+    state.busStep = (state.busStep + 1) % 16;
+    const s = state.busStep;
+    document.querySelectorAll('#bus-step-dots .fdj-dot').forEach((d) => d.classList.toggle('is-now', Number(d.dataset.s) === s));
     trk.lanes.forEach((l) => {
       if (l.mute) return;
       const cell = l.steps[s];
-      if (cell && cell.active) engine.playInstrumentSync(getInst(l.instId), { velocity: cell.velocity || 0.9, semitoneOffset: cell.semi || 0 });
+      if (cell && cell.active) {
+        engine.playInstrumentSync(getInst(l.instId), { velocity: cell.velocity || 0.9, semitoneOffset: cell.semi || 0 });
+      }
     });
-    const ms = (60000 / Math.max(60, trk.bpm)) / 4;
-    state.seqTimer = setTimeout(tickSeq, ms);
+    state.busTimer = setTimeout(tickBus, Math.max(45, (60000 / Math.max(60, trk.bpm)) / 4));
   }
-  function stopSeq() {
-    state.seqPlaying = false; state.seqStep = -1;
-    clearTimeout(state.seqTimer); state.seqTimer = null;
-    $('btn-seq-play').textContent = '▶';
-    document.querySelectorAll('#seq-matrix .is-playhead').forEach((el) => el.classList.remove('is-playhead'));
+  function stopBus() {
+    state.busPlaying = false; state.busStep = -1;
+    clearTimeout(state.busTimer); state.busTimer = null;
+    $('btn-bus-play').textContent = '▶ Beat';
+    document.querySelectorAll('#bus-step-dots .is-now').forEach((d) => d.classList.remove('is-now'));
   }
 
   /* ================================================================
-     SCREEN 3: DJ BOOTH (SIDE-BY-SIDE + SWAP A/B)
+     TAB 2: DJ BOOTH (Twin SL-1200 Turntables + SYNC + Swap)
   ================================================================ */
   function ensureDeckBuses() {
     if (!state.decks.A.bus) state.decks.A.bus = engine.createDeckBus();
@@ -843,24 +388,16 @@
       });
     });
     $('btn-sync-decks').addEventListener('click', () => {
-      const trkA = getTrack(state.decks.A.trackId);
-      const trkB = getTrack(state.decks.B.trackId);
-      const liveBpmA = trkA.bpm * state.decks.A.tempo;
-      const newTempoB = Math.max(0.65, Math.min(1.45, liveBpmA / Math.max(1, trkB.bpm)));
-      state.decks.B.tempo = newTempoB;
-      state.decks.B.step = state.decks.A.step; // Phase-align beats!
-      const rngB = $('rng-deck-b-tempo');
-      if (rngB) rngB.value = newTempoB.toFixed(2);
-      const btn = $('btn-sync-decks');
-      btn.textContent = 'SYNC ✓';
-      setTimeout(() => { btn.textContent = 'SYNC'; }, 900);
+      const tA = getTrack(state.decks.A.trackId);
+      const tB = getTrack(state.decks.B.trackId);
+      const next = Math.max(0.65, Math.min(1.45, (tA.bpm * state.decks.A.tempo) / Math.max(1, tB.bpm)));
+      state.decks.B.tempo = next; state.decks.B.step = state.decks.A.step;
+      $('rng-deck-b-tempo').value = next.toFixed(2);
+      const btn = $('btn-sync-decks'); btn.textContent = 'SYNC ✓'; setTimeout(() => { btn.textContent = 'SYNC'; }, 850);
     });
     $('btn-swap-decks').addEventListener('click', () => {
-      const tmp = state.decks.A.trackId;
-      state.decks.A.trackId = state.decks.B.trackId;
-      state.decks.B.trackId = tmp;
-      renderDeckSelects();
-      drawVinyl('A'); drawVinyl('B');
+      const tmp = state.decks.A.trackId; state.decks.A.trackId = state.decks.B.trackId; state.decks.B.trackId = tmp;
+      renderDeckSelects(); drawVinyl('A'); drawVinyl('B');
     });
     ['A', 'B'].forEach((w) => {
       const lw = w.toLowerCase();
@@ -869,8 +406,7 @@
       $(`rng-deck-${lw}-tempo`).addEventListener('input', (e) => { state.decks[w].tempo = Number(e.target.value); });
       $(`rng-deck-${lw}-filter`).addEventListener('input', (e) => {
         ensureDeckBuses();
-        const v = Number(e.target.value);
-        const f = state.decks[w].bus.filter;
+        const v = Number(e.target.value); const f = state.decks[w].bus.filter;
         if (Math.abs(v) < 0.06) { f.type = 'lowpass'; f.frequency.value = 16000; }
         else if (v < 0) { f.type = 'lowpass'; f.frequency.value = 200 + Math.pow(1 + v, 2.2) * 8000; }
         else { f.type = 'highpass'; f.frequency.value = 140 + Math.pow(v, 2.0) * 3200; }
@@ -880,20 +416,14 @@
     $('rng-xfader').addEventListener('input', (e) => applyCrossfader(Number(e.target.value)));
     document.querySelectorAll('.fdj-drop-btn').forEach((b) => {
       b.addEventListener('click', () => {
-        const role = b.dataset.drop === 'airhorn' ? 'lead' : b.dataset.drop === 'riser' ? 'riser' : 'clap';
-        const inst = state.instruments.find((i) => i.role === role) || state.instruments[0];
-        engine.playInstrumentSync(inst, { solo: true });
+        const idx = b.dataset.drop === 'airhorn' ? 4 : b.dataset.drop === 'riser' ? 2 : 1;
+        engine.playInstrumentSync(state.pads[idx] || state.pads[0], { solo: true });
       });
     });
     $('btn-dj-record').addEventListener('click', async () => {
       const btn = $('btn-dj-record');
-      if (!engine.isRecording) {
-        try { engine.startRecording(); btn.textContent = '■ STOP'; btn.classList.add('is-recording'); } catch (_) {}
-      } else {
-        const res = await engine.stopRecording();
-        btn.textContent = '● REC'; btn.classList.remove('is-recording');
-        if (res && res.blob.size > 0) $('btn-dj-email').disabled = false;
-      }
+      if (!engine.isRecording) { try { engine.startRecording(); btn.textContent = '■ STOP'; btn.classList.add('is-recording'); } catch (_) {} }
+      else { const res = await engine.stopRecording(); btn.textContent = '● REC'; btn.classList.remove('is-recording'); if (res && res.blob.size > 0) $('btn-dj-email').disabled = false; }
     });
     $('btn-dj-email').addEventListener('click', async () => {
       if (!engine.lastMixBlob) return;
@@ -906,42 +436,30 @@
       window.location.href = `mailto:?subject=${encodeURIComponent('My FartDJ Mix')}&body=${encodeURIComponent('Attach the downloaded FartDJ mix file!')}`;
     });
   }
-
   function toggleDeck(w) {
     ensureDeckBuses();
-    const d = state.decks[w];
-    const btn = $(`btn-deck-${w.toLowerCase()}-play`);
+    const d = state.decks[w]; const btn = $(`btn-deck-${w.toLowerCase()}-play`);
     if (d.playing) { d.playing = false; clearTimeout(d.timer); d.timer = null; btn.textContent = '▶'; }
     else { d.playing = true; btn.textContent = '■'; tickDeck(w); }
   }
   function tickDeck(w) {
-    const d = state.decks[w];
-    if (!d.playing) return;
-    const trk = getTrack(d.trackId);
-    d.step = (d.step + 1) % 16;
+    const d = state.decks[w]; if (!d.playing) return;
+    const trk = getTrack(d.trackId); d.step = (d.step + 1) % 16;
     trk.lanes.forEach((l) => {
-      if (l.mute) return;
-      const c = l.steps[d.step];
+      if (l.mute) return; const c = l.steps[d.step];
       if (c && c.active) engine.playInstrumentSync(getInst(l.instId), { velocity: c.velocity || 0.85, semitoneOffset: c.semi || 0, destNode: d.bus.input });
     });
     d.timer = setTimeout(() => tickDeck(w), Math.max(45, (60000 / Math.max(60, trk.bpm * d.tempo)) / 4));
   }
-
   function drawVinyl(w) {
-    const canvas = $('canvas-vinyl-' + w.toLowerCase());
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height, cx = 132, cy = H / 2, r = 108;
-    const d = state.decks[w];
-    const trk = getTrack(d.trackId);
-    const accent = w === 'A' ? '#38BDF8' : '#8B5CF6';
-    const metal = ctx.createLinearGradient(0, 0, W, H);
-    metal.addColorStop(0, '#363E4D'); metal.addColorStop(1, '#1A202C');
+    const canvas = $('canvas-vinyl-' + w.toLowerCase()); if (!canvas) return;
+    const ctx = canvas.getContext('2d'); const W = canvas.width, H = canvas.height, cx = 132, cy = H / 2, r = 108;
+    const d = state.decks[w]; const trk = getTrack(d.trackId); const accent = w === 'A' ? '#38BDF8' : '#8B5CF6';
+    const metal = ctx.createLinearGradient(0, 0, W, H); metal.addColorStop(0, '#363E4D'); metal.addColorStop(1, '#1A202C');
     ctx.fillStyle = metal; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 2; ctx.strokeRect(2, 2, W - 4, H - 4);
     ctx.fillStyle = '#0B1220'; ctx.fillRect(W - 70, 10, 58, 18);
-    ctx.fillStyle = '#E2E8F0'; ctx.font = '800 8px Plus Jakarta Sans, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('FartDJ', W - 41, 22);
+    ctx.fillStyle = '#E2E8F0'; ctx.font = '800 8px Plus Jakarta Sans, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('FartDJ', W - 41, 22);
     ctx.fillStyle = '#090D16'; ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(d.angle);
     ctx.fillStyle = '#070B12'; ctx.beginPath(); ctx.arc(0, 0, r - 2, 0, Math.PI * 2); ctx.fill();
@@ -953,7 +471,6 @@
     ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -r * 0.38); ctx.lineTo(0, -r + 6); ctx.stroke();
     ctx.fillStyle = '#94A3B8'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    // Chrome S-arm
     const armA = d.playing ? 0.35 + ((Math.max(0, d.step) % 16) / 16) * 0.14 : 0.04;
     ctx.save(); ctx.translate(W - 42, 62); ctx.rotate(armA);
     ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 5; ctx.lineCap = 'round';
@@ -962,10 +479,8 @@
     ctx.fillStyle = '#22C55E'; ctx.fillRect(-26, 144, 8, 5);
     ctx.restore();
   }
-
   function bindScratch(w) {
-    const c = $('canvas-vinyl-' + w.toLowerCase());
-    const d = state.decks[w];
+    const c = $('canvas-vinyl-' + w.toLowerCase()); const d = state.decks[w];
     const ang = (e) => { const r = c.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
     c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); d.scratching = true; d.lastAngle = ang(e); });
     c.addEventListener('pointermove', (e) => {
@@ -981,7 +496,7 @@
   }
 
   /* ================================================================
-     MODALS (4-Category Real Fart Picker & Add Sound)
+     MODALS: 48-Fart Swap Picker & Quick Sculpt Sheet
   ================================================================ */
   function bindModals() {
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => $(b.dataset.close).classList.add('hidden')));
@@ -992,11 +507,27 @@
         renderFartPickerGrid();
       });
     });
+    const syncSculpt = () => {
+      const pad = getPad(state.selectedPadId);
+      pad.params.stretch = Number($('rng-sculpt-stretch').value);
+      pad.params.wetness = Number($('rng-sculpt-wet').value);
+      pad.params.drive = Number($('rng-sculpt-drive').value);
+      pad.params.oscillations = Number($('rng-sculpt-osc').value);
+      engine.bakeInstrument(pad);
+      drawSculptWave();
+      syncPadStrip();
+      persist();
+    };
+    ['rng-sculpt-stretch', 'rng-sculpt-wet', 'rng-sculpt-drive', 'rng-sculpt-osc'].forEach((id) => {
+      $(id).addEventListener('input', syncSculpt);
+    });
+    $('btn-sculpt-raw').addEventListener('click', () => engine.playRawSample(getPad(state.selectedPadId).sampleFilename));
+    $('btn-sculpt-play').addEventListener('click', () => engine.playInstrumentSync(getPad(state.selectedPadId), { solo: true }));
   }
 
   function renderFartPickerGrid() {
     const grid = $('fart-picker-grid'); grid.innerHTML = '';
-    const inst = getInst(state.activeInstId);
+    const pad = getPad(state.selectedPadId);
     const items = state.manifest.filter((s) => {
       if (state.fartCat === 'short') return s.durationSec < 0.55;
       if (state.fartCat === 'med') return s.durationSec >= 0.55 && s.durationSec < 1.25;
@@ -1005,47 +536,58 @@
     });
     items.forEach((s) => {
       const b = document.createElement('button');
-      b.className = 'fdj-tile' + (s.filename === inst.sampleFilename ? ' is-active' : '');
+      b.className = 'fdj-tile' + (s.filename === pad.sampleFilename ? ' is-active' : '');
       b.textContent = s.name;
-      b.addEventListener('click', async () => { await pickSpecimen(s); $('modal-fart-picker').classList.add('hidden'); });
-      grid.appendChild(b);
-    });
-  }
-
-  function renderAddSoundGrid() {
-    const grid = $('add-sound-grid'); grid.innerHTML = '';
-    state.instruments.forEach((inst) => {
-      const r = ROLES[inst.role] || ROLES.kick;
-      const b = document.createElement('button'); b.className = 'fdj-tile';
-      b.style.borderLeft = `4px solid ${r.color}`;
-      b.textContent = `${r.icon} ${inst.name}`;
-      b.addEventListener('click', () => {
-        getTrack(state.activeTrackId).lanes.push({ instId: inst.id, mute: false, steps: Array.from({ length: 16 }, () => ({ active: false, velocity: 0.92, semi: 0 })) });
-        persist(); renderMatrix(); engine.playInstrumentSync(inst); $('modal-add-sound').classList.add('hidden');
+      b.addEventListener('click', async () => {
+        pad.sampleFilename = s.filename;
+        pad.name = s.name.split(' ').slice(0, 2).join(' ');
+        try {
+          await engine.loadSampleBuffer(s.filename);
+          engine.bakeInstrument(pad);
+          engine.playInstrumentSync(pad, { solo: true });
+        } catch (_) {}
+        renderPads(); syncPadStrip(); persist();
+        $('modal-fart-picker').classList.add('hidden');
       });
       grid.appendChild(b);
     });
   }
 
-  function renderRawDropdown() {
-    const sel = $('select-raw-track-sample'); sel.innerHTML = '';
-    state.manifest.forEach((s) => { const o = document.createElement('option'); o.value = s.filename; o.textContent = s.name; sel.appendChild(o); });
+  function openSculptModal() {
+    const pad = getPad(state.selectedPadId);
+    $('sculpt-title').textContent = `${pad.ico} Sculpt "${pad.name}"`;
+    $('rng-sculpt-stretch').value = pad.params.stretch ?? 1.0;
+    $('rng-sculpt-wet').value = pad.params.wetness ?? 0.35;
+    $('rng-sculpt-drive').value = pad.params.drive ?? 0.25;
+    $('rng-sculpt-osc').value = pad.params.oscillations ?? 0.5;
+    $('modal-sculpt').classList.remove('hidden');
+    requestAnimationFrame(drawSculptWave);
   }
 
-  async function addRawLane() {
-    const sel = $('select-raw-track-sample');
-    const s = state.manifest.find((x) => x.filename === sel.value);
-    if (!s) return;
-    const id = 'raw_' + Date.now();
-    const rawInst = {
-      id, name: s.name, role: 'bongo', sampleFilename: s.filename, sampleName: s.name,
-      params: { trimStart: 0, trimEnd: 1, pitch: 0, pitchDrop: 0, decay: Math.min(2.0, s.durationSec), filterType: 'allpass', filterFreq: 6000, wetness: 0, drive: 0, oscillations: 0.5, squeeze: 0, stretch: 1, envelope: [1, 1, 1, 1, 0.9], pitchCurve: [0, 0, 0, 0, 0] },
-    };
-    state.instruments.push(rawInst);
-    await engine.loadSampleBuffer(s.filename);
-    engine.bakeInstrument(rawInst);
-    getTrack(state.activeTrackId).lanes.push({ instId: id, mute: false, steps: Array.from({ length: 16 }, () => ({ active: false, velocity: 0.92, semi: 0 })) });
-    persist(); renderMatrix(); engine.playInstrumentSync(rawInst, { solo: true }); $('modal-add-sound').classList.add('hidden');
+  function drawSculptWave() {
+    const c = $('canvas-sculpt'); if (!c) return;
+    const rect = c.getBoundingClientRect();
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    c.width = Math.max(20, Math.round(rect.width * dpr));
+    c.height = Math.max(20, Math.round(rect.height * dpr));
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = rect.width, H = rect.height, mid = H / 2;
+    ctx.fillStyle = '#050A14'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(56,189,248,0.28)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(W, mid); ctx.stroke();
+    const pad = getPad(state.selectedPadId);
+    const baked = engine.getBakedEntry(pad);
+    if (baked && baked.peaks) {
+      const len = baked.peaks.length;
+      const bw = Math.max(1.2, (W - 24) / len * 0.65);
+      const step = (W - 24) / len;
+      ctx.fillStyle = pad.color || '#22C55E';
+      for (let i = 0; i < len; i++) {
+        const bh = Math.max(1.5, baked.peaks[i] * H * 0.42);
+        ctx.fillRect(12 + i * step, mid - bh, bw, bh * 2);
+      }
+    }
   }
 
   function startAnimLoop() {
