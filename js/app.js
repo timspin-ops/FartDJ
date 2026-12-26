@@ -7,8 +7,8 @@
 
   const { ROLES, getWetnessInfo, computeTemplateMatch, interpolateParams, FartSynthEngine, DEFAULT_INSTRUMENTS, DEFAULT_TRACKS } = window.FartDJ;
 
-  const KEY_INST = 'fartdj_inst_v8';
-  const KEY_TRK = 'fartdj_trk_v8';
+  const KEY_INST = 'fartdj_inst_v10';
+  const KEY_TRK = 'fartdj_trk_v10';
   const engine = new FartSynthEngine();
 
   const state = {
@@ -264,6 +264,12 @@
     $('btn-audition-raw').addEventListener('click', () => {
       engine.playRawSample(getInst(state.activeInstId).sampleFilename);
     });
+    $('btn-audition-target').addEventListener('click', () => {
+      const role = getInst(state.activeInstId).role || 'kick';
+      const studioMap = { kick: 'studio_kick', snare: 'studio_snare', hihat: 'studio_hat', bongo: 'studio_rim', clap: 'studio_clap', bass: 'studio_bass', lead: 'studio_arp', riser: 'studio_crash' };
+      const tgt = state.instruments.find((i) => i.id === studioMap[role]) || state.instruments.find((i) => i.isStudio);
+      if (tgt) engine.playInstrumentSync(tgt, { solo: true });
+    });
     $('btn-mold-preview').addEventListener('click', () => {
       engine.playInstrument(getInst(state.activeInstId), { solo: true });
     });
@@ -301,7 +307,25 @@
       inst.params.pitchCurve = clone(r.targetPitch);
       inst.params.trimStart = r.defaults.trimStart;
       inst.params.trimEnd = r.defaults.trimEnd;
+      inst.params.decay = r.defaults.decay;
+      inst.params.squeeze = r.defaults.squeeze;
+      inst.params.warp = 0;
+      const tgtDur = getTargetDurationSec(inst.role);
+      const baseD = Math.max(0.07, inst.params.decay);
+      inst.params.stretch = Math.max(0.35, Math.min(2.4, tgtDur / baseD));
       scheduleBakeAndPlay(true);
+    });
+    $('btn-arp-toggle').addEventListener('click', (e) => {
+      const p = getInst(state.activeInstId).params;
+      const modes = ['off', 'up', 'down', 'bounce'];
+      const labels = { off: 'Arp', up: 'Arp ↑', down: 'Arp ↓', bounce: 'Arp ⇅' };
+      const cur = p.arpMode || 'off';
+      const next = modes[(modes.indexOf(cur) + 1) % modes.length];
+      p.arpMode = next;
+      e.currentTarget.classList.toggle('is-on', next !== 'off');
+      e.currentTarget.innerHTML = `🎼<span>${labels[next]}</span>`;
+      persist();
+      engine.playInstrumentSync(getInst(state.activeInstId), { solo: true });
     });
     $('btn-save-inst').addEventListener('click', () => {
       const copy = clone(getInst(state.activeInstId));
@@ -393,6 +417,16 @@
     }
   }
 
+  function getTargetDurationSec(roleId) {
+    return roleId === 'hihat' ? 0.12 : roleId === 'kick' ? 0.28 : roleId === 'snare' ? 0.24 : roleId === 'bongo' ? 0.22 : roleId === 'clap' ? 0.26 : roleId === 'bass' ? 0.56 : roleId === 'lead' ? 0.52 : 1.05;
+  }
+
+  function getActiveDurationSec(p) {
+    const stretch = Math.max(0.35, Math.min(2.4, p.stretch != null ? p.stretch : 1.0));
+    const decay = Math.max(0.07, Math.min(2.0, p.decay || 0.35));
+    return Math.max(0.07, Math.min(2.2, decay * stretch));
+  }
+
   function drawMoldScope() {
     const canvas = $('canvas-mold');
     const fit = fitCanvasDPR(canvas);
@@ -404,61 +438,69 @@
     const p = inst.params;
 
     ctx.clearRect(0, 0, W, H);
-
-    // Crisp precision oscilloscope background (no blurry stretched gradients)
     ctx.fillStyle = '#050A14';
     ctx.fillRect(0, 0, W, H);
 
-    // Razor-sharp subtle graticule ticks (1px aligned)
-    ctx.strokeStyle = 'rgba(56,189,248,0.09)';
-    ctx.lineWidth = 1;
-    for (let i = 1; i < 8; i++) {
-      const gx = Math.round((W / 8) * i) + 0.5;
-      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
-    }
-    for (let j = 1; j < 4; j++) {
-      const gy = Math.round((H / 4) * j) + 0.5;
-      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    // LOCKED steady time ruler per role (zero rubbery auto-zoom while dragging!)
+    const padX = 18;
+    const plotW = Math.max(40, W - padX * 2);
+    const maxAmp = Math.max(24, H * 0.34);
+    const tgtDur = getTargetDurationSec(inst.role);
+    const curDur = getActiveDurationSec(p);
+    const scopeMaxDur = Math.max(0.55, tgtDur * 2.1);
+    const durToW = (sec) => Math.max(24, Math.min(plotW, (sec / scopeMaxDur) * plotW));
+
+    const tgtW = durToW(tgtDur);
+    const curW = durToW(curDur);
+    state._lastScopeMetrics = { padX, plotW, scopeMaxDur, curW, tgtDur, curDur };
+
+    // Time ticks along bottom (e.g. 0 ms, 250 ms, 500 ms...)
+    ctx.strokeStyle = 'rgba(56,189,248,0.08)';
+    ctx.fillStyle = 'rgba(148,163,184,0.68)';
+    ctx.font = '700 9.5px Plus Jakarta Sans, sans-serif';
+    ctx.textAlign = 'center';
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+      const gx = padX + (i / ticks) * plotW;
+      ctx.beginPath(); ctx.moveTo(gx, 16); ctx.lineTo(gx, H - 16); ctx.stroke();
+      ctx.fillText(`${Math.round((i / ticks) * scopeMaxDur * 1000)}ms`, gx, H - 4);
     }
     ctx.strokeStyle = 'rgba(56,189,248,0.28)';
+    ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, Math.round(mid) + 0.5); ctx.lineTo(W, Math.round(mid) + 0.5); ctx.stroke();
 
     // Update HUD labels
-    const match = computeTemplateMatch(p, inst.role);
-    $('hud-wave-lbl').textContent = `■ ${role.short}`;
+    const match = Math.max(0, Math.min(100, Math.round((1 - Math.abs(curDur - tgtDur) / Math.max(tgtDur, 0.35)) * 100)));
+    $('hud-wave-lbl').textContent = `${Math.round(curDur * 1000)}ms ${role.short}`;
     $('hud-wave-lbl').style.color = role.color;
-    $('mold-match-badge').textContent = `${match}%`;
-    $('mold-match-badge').style.color = match >= 80 ? '#22C55E' : match >= 55 ? '#FACC15' : '#FB7185';
+    $('mold-match-badge').textContent = `${match}% FIT`;
+    $('mold-match-badge').style.color = match >= 82 ? '#22C55E' : match >= 55 ? '#FACC15' : '#FB7185';
 
-    // BRIGHTER Target Instrument Silhouette behind your fart wave (super easy to follow!)
-    const tgt = engine.getTargetInstrumentPeaks(inst.role, 96);
-    const padX = 14;
-    const plotW = Math.max(40, W - padX * 2);
-    const maxAmp = Math.max(24, H * 0.39);
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.78)';
-    ctx.lineWidth = 1.6;
+    // BRIGHT Target Instrument Silhouette plotted at its REAL duration (tgtW)!
+    const tgt = engine.getTargetInstrumentPeaks(inst.role, 80);
+    ctx.strokeStyle = 'rgba(255,255,255,0.82)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let i = 0; i < tgt.length; i++) {
-      const x = padX + (i / (tgt.length - 1)) * plotW;
+      const x = padX + (i / (tgt.length - 1)) * tgtW;
       const bh = tgt[i] * maxAmp;
       if (i === 0) ctx.moveTo(x, mid - bh); else ctx.lineTo(x, mid - bh);
     }
     for (let i = tgt.length - 1; i >= 0; i--) {
-      const x = padX + (i / (tgt.length - 1)) * plotW;
+      const x = padX + (i / (tgt.length - 1)) * tgtW;
       const bh = tgt[i] * maxAmp;
       ctx.lineTo(x, mid + bh);
     }
     ctx.closePath();
-    ctx.fillStyle = 'rgba(255,255,255,0.20)';
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
     ctx.fill();
     ctx.stroke();
 
-    // ACTUAL MOLDABLE FART WAVE (click/drag directly on the wave itself — NO confusing lines across it!)
+    // ACTUAL BAKED FART WAVE plotted at its REAL squeezed/stretched duration (curW)!
     const baked = state.morphPeaks || (engine.getBakedEntry(inst) && engine.getBakedEntry(inst).peaks);
     if (baked) {
-      const step = plotW / baked.length;
-      const barW = Math.max(1.5, Math.min(3.2, step * 0.68));
+      const step = curW / baked.length;
+      const barW = Math.max(1.2, Math.min(2.8, step * 0.68));
       ctx.fillStyle = role.color;
       for (let i = 0; i < baked.length; i++) {
         const x = padX + i * step;
@@ -467,103 +509,143 @@
       }
     }
 
-    // Pitch mode ONLY shows pitch curve when explicitly toggled to Pitch
-    if (state.moldMode === 'pitch') {
-      const cur = p.pitchCurve || [0, 0, 0, 0, 0];
-      const nodeX = (i) => padX + 6 + (i / (cur.length - 1)) * Math.max(20, plotW - 12);
-      const pNodeY = (v) => mid - Math.max(-1, Math.min(1, v)) * maxAmp;
-      ctx.strokeStyle = '#38BDF8';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      cur.forEach((v, i) => {
-        const x = nodeX(i), y = pNodeY(v);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-    }
+    // DRAGGABLE RIGHT SQUEEZE/STRETCH HANDLE (pull left = squeeze tight, pull right = stretch long!)
+    const handleX = padX + curW;
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(handleX, 20); ctx.lineTo(handleX, H - 18); ctx.stroke();
 
-    // Live vertical thumb beam right where you're touching the wave (100% intuitive feedback!)
-    if (state.sculptX >= 0) {
-      const sx = padX + state.sculptX * plotW;
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
-      ctx.fillRect(sx - 18, 0, 36, H);
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
-    }
+    ctx.fillStyle = '#FACC15';
+    const gripY = mid - 22;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(handleX - 11, gripY, 22, 44, 7);
+    else ctx.rect(handleX - 11, gripY, 22, 44);
+    ctx.fill();
+    ctx.fillStyle = '#090F1A';
+    ctx.font = '800 13px Plus Jakarta Sans, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⇄', handleX, mid);
+    ctx.textBaseline = 'alphabetic';
+
+    // Clear 1-line guided coaching cue right on the scope!
+    const diffRatio = (curDur - tgtDur) / Math.max(0.12, tgtDur);
+    const guideText = state.sculptModeLabel
+      || (diffRatio > 0.16 ? `Drag ⇄ LEFT to match ${role.label}` : diffRatio < -0.16 ? `Drag ⇄ RIGHT to match ${role.label}` : `✓ Matched ${role.label}! Tap Play or 🎯 Target`);
+    ctx.fillStyle = 'rgba(7,12,23,0.86)';
+    ctx.fillRect(padX + 2, 22, Math.min(plotW - 4, 240), 20);
+    ctx.fillStyle = Math.abs(diffRatio) <= 0.16 && !state.sculptModeLabel ? '#22C55E' : '#FACC15';
+    ctx.font = '800 10px Plus Jakarta Sans, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(guideText, padX + 8, 35);
 
     // Morph playhead
     if (state.morphPlayhead >= 0) {
-      const px = padX + state.morphPlayhead * plotW;
+      const px = padX + state.morphPlayhead * curW;
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke();
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(px, 16); ctx.lineTo(px, H - 16); ctx.stroke();
     }
     if (state.morphLabel) {
       ctx.fillStyle = 'rgba(7,12,23,0.90)';
-      ctx.fillRect(W / 2 - 58, H - 28, 116, 22);
+      ctx.fillRect(W / 2 - 58, H - 42, 116, 22);
       ctx.fillStyle = '#FACC15';
       ctx.font = '800 11px Plus Jakarta Sans, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(state.morphLabel, W / 2, H - 13);
+      ctx.fillText(state.morphLabel, W / 2, H - 27);
     }
   }
 
   function bindMoldCanvas() {
     const canvas = $('canvas-mold');
-    let active = false;
-    function applySculptAt(e) {
-      const r = canvas.getBoundingClientRect();
-      const padX = 14;
-      const plotW = Math.max(40, r.width - padX * 2);
-      const nx = Math.max(0, Math.min(1, (e.clientX - r.left - padX) / plotW));
-      const mid = r.height / 2;
-      const maxAmp = Math.max(24, r.height * 0.39);
-      const targetVal = clamp01(Math.abs(e.clientY - r.top - mid) / maxAmp);
-      const p = getInst(state.activeInstId).params;
+    const pointers = new Map();
+    let dragMode = null; // 'edge' | 'body' | 'pinch'
+    let startX = 0, startY = 0, startStretch = 1, startWarp = 0, startDrive = 0.25, startPinchDist = 0;
 
-      state.sculptX = nx;
-      if (state.moldMode === 'envelope') {
-        // Smooth clay-thumb shaping: pull the wave height straight to your finger height!
-        if (!Array.isArray(p.envelope) || p.envelope.length !== 5) p.envelope = [1, 0.6, 0.3, 0.1, 0];
-        for (let i = 0; i < p.envelope.length; i++) {
-          const nodeX = i / (p.envelope.length - 1);
-          const dist = Math.abs(nx - nodeX);
-          if (dist < 0.34) {
-            const weight = Math.cos((dist / 0.34) * (Math.PI / 2));
-            p.envelope[i] = p.envelope[i] * (1 - weight) + targetVal * weight;
-          }
-        }
-      } else {
-        const pitchVal = Math.max(-1, Math.min(1, (mid - (e.clientY - r.top)) / maxAmp));
-        for (let i = 0; i < p.pitchCurve.length; i++) {
-          const nodeX = i / (p.pitchCurve.length - 1);
-          const dist = Math.abs(nx - nodeX);
-          if (dist < 0.34) {
-            const weight = Math.cos((dist / 0.34) * (Math.PI / 2));
-            p.pitchCurve[i] = p.pitchCurve[i] * (1 - weight) + pitchVal * weight;
-          }
-        }
-      }
-      // Re-bake live so the wave morphs RIGHT UNDER your finger as you drag!
+    function refreshLive() {
       engine.bakeInstrument(getInst(state.activeInstId));
       drawMoldScope();
     }
+
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
-      active = true;
-      applySculptAt(e);
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!active) return;
-      applySculptAt(e);
-    });
-    const end = () => {
-      if (!active) return;
-      active = false;
-      state.sculptX = -1;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const p = getInst(state.activeInstId).params;
+
+      if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        startPinchDist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+        startStretch = p.stretch ?? 1.0;
+        dragMode = 'pinch';
+        state.sculptModeLabel = 'PINCH: SQUEEZE / PULL';
+        return;
+      }
+
+      const r = canvas.getBoundingClientRect();
+      const lx = e.clientX - r.left;
+      const m = state._lastScopeMetrics || { padX: 18, curW: r.width * 0.6 };
+      const handleX = m.padX + m.curW;
+      startX = e.clientX;
+      startY = e.clientY;
+      startStretch = p.stretch ?? 1.0;
+      startWarp = p.warp ?? 0;
+      startDrive = p.drive ?? 0.25;
+
+      // Within 34px of the yellow ⇄ handle -> TRUE Accordion Squeeze/Stretch!
+      if (Math.abs(lx - handleX) <= 36) {
+        dragMode = 'edge';
+        state.sculptModeLabel = 'SQUEEZE ⇄ STRETCH';
+      } else {
+        // Grab inside the wave body -> Horizontal Time-Warp + Vertical Thickness/Drive!
+        dragMode = 'body';
+        state.sculptModeLabel = 'WARP ⇄  •  THICK ↕';
+      }
       drawMoldScope();
-      scheduleBakeAndPlay(true);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const p = getInst(state.activeInstId).params;
+
+      if (dragMode === 'pinch' && pointers.size >= 2) {
+        const pts = Array.from(pointers.values());
+        const d = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+        p.stretch = Math.max(0.35, Math.min(2.4, startStretch * (d / startPinchDist)));
+        p.squeeze = p.stretch < 1 ? Math.min(1, (1 - p.stretch) * 1.1) : 0;
+        state.sculptModeLabel = `STRETCH ${Math.round(p.stretch * 100)}%`;
+        refreshLive();
+        return;
+      }
+
+      if (dragMode === 'edge') {
+        const m = state._lastScopeMetrics || { plotW: 300, scopeMaxDur: 0.8 };
+        const dx = e.clientX - startX;
+        const deltaDur = (dx / Math.max(60, m.plotW)) * m.scopeMaxDur;
+        const decay = Math.max(0.07, p.decay || 0.35);
+        const nextStretch = Math.max(0.35, Math.min(2.4, startStretch + deltaDur / decay));
+        p.stretch = nextStretch;
+        p.squeeze = nextStretch < 1 ? Math.min(0.85, (1 - nextStretch) * 0.9) : 0;
+        state.sculptModeLabel = `${Math.round(getActiveDurationSec(p) * 1000)}ms (${Math.round(nextStretch * 100)}%)`;
+        refreshLive();
+      } else if (dragMode === 'body') {
+        const dx = e.clientX - startX;
+        const dy = startY - e.clientY;
+        p.warp = Math.max(-0.55, Math.min(0.55, startWarp + dx / 180));
+        p.drive = Math.max(0, Math.min(1, startDrive + dy / 140));
+        state.sculptModeLabel = `WARP ${Math.round(p.warp * 100)}% • DRIVE ${Math.round(p.drive * 100)}%`;
+        refreshLive();
+      }
+    });
+
+    const end = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 0 && dragMode) {
+        dragMode = null;
+        state.sculptModeLabel = null;
+        drawMoldScope();
+        scheduleBakeAndPlay(true);
+      }
     };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);

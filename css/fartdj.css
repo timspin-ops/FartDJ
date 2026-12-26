@@ -290,7 +290,7 @@ button, select, input { font-family: inherit; }
 
 .fdj-mold-dock {
   flex: 0 0 auto;
-  display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px;
+  display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px;
 }
 .fdj-chip-btn {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
@@ -403,9 +403,56 @@ button, select, input { font-family: inherit; }
 .fdj-platter-area { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .fdj-vinyl { max-width: 100%; max-height: 100%; aspect-ratio: 320 / 260; border-radius: 10px; touch-action: none; cursor: grab; }
 
-.fdj-deck-sliders { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.fdj-deck-sliders label { display: flex; align-items: center; gap: 4px; font-size: 0.65rem; font-weight: 800; color: var(--muted); }
-.fdj-deck-sliders input { width: 100%; accent-color: var(--primary); }
+.fdj-deck-sliders { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fdj-deck-sliders label { display: flex; align-items: center; gap: 6px; font-size: 0.65rem; font-weight: 800; color: var(--muted); }
+/* Big thumb-friendly slider handles with sleek slim bar! */
+.fdj-deck-sliders input[type="range"],
+.fdj-xfader {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #23334F;
+  outline: none;
+  cursor: pointer;
+}
+.fdj-deck-sliders input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 3px solid var(--primary);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.55);
+  cursor: grab;
+}
+.fdj-deck-sliders input[type="range"]::-moz-range-thumb {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 3px solid var(--primary);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.55);
+  cursor: grab;
+}
+.fdj-xfader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 3px solid #090F1A;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.65);
+  cursor: grab;
+}
+.fdj-xfader::-moz-range-thumb {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 3px solid #090F1A;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.65);
+  cursor: grab;
+}
 
 .fdj-mixer {
   display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 6px;

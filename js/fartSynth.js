@@ -220,6 +220,7 @@
       kind === 'studio_crash' ? 0.65 :
       kind === 'studio_bass' ? 0.42 :
       kind === 'studio_stab' ? 0.34 :
+      kind === 'studio_arp' ? 0.64 :
       kind === 'studio_brass' ? 0.40 : 0.28;
     const len = Math.floor(sr * dur);
     const buf = ctx.createBuffer(1, len, sr);
@@ -270,6 +271,16 @@
         const s2 = ((phase2 / (2 * Math.PI)) % 1) * 2 - 1;
         const s3 = ((phase3 / (2 * Math.PI)) % 1) * 2 - 1;
         v = Math.tanh((s1 + s2 + s3) * 0.55) * Math.min(1, t * 90) * Math.exp(-t * 7.5) * 0.78;
+      } else if (kind === 'studio_arp') {
+        // Shimmering 4-note rising minor-7th synth arpeggio (C4 -> Eb4 -> G4 -> Bb4)
+        const notes = [261.63, 311.13, 392.00, 466.16];
+        const stepDur = dur / notes.length;
+        const idxN = Math.min(notes.length - 1, Math.floor(t / stepDur));
+        const lt = t - idxN * stepDur;
+        phase += (2 * Math.PI * notes[idxN]) / sr;
+        const saw = ((phase / (2 * Math.PI)) % 1) * 2 - 1;
+        const tri = 2 * Math.abs(2 * ((phase / (2 * Math.PI)) % 1) - 1) - 1;
+        v = Math.tanh((saw * 0.55 + tri * 0.45) * 1.2) * Math.min(1, lt * 120) * Math.exp(-lt * 10) * 0.72;
       } else if (kind === 'studio_brass') {
         phase += (2 * Math.PI * 196.0) / sr;
         phase2 += (2 * Math.PI * 293.66) / sr;
@@ -312,10 +323,10 @@
     }
     const sliceLen = s1 - s0;
 
-    const stretch = clamp(p.stretch != null ? p.stretch : 1.0, 0.45, 2.2);
-    const squeeze = clamp(p.squeeze || 0, 0, 1);
+    const stretch = clamp(p.stretch != null ? p.stretch : 1.0, 0.35, 2.4);
     const decay = clamp(p.decay || 0.35, 0.07, 2.0);
-    const outDur = clamp(decay * stretch * (1 - squeeze * 0.42), 0.07, 2.2);
+    // Single, predictable duration formula (zero conflicting squeeze multiplier!)
+    const outDur = clamp(decay * stretch, 0.07, 2.2);
     const outLen = Math.max(512, Math.floor(outDur * sr));
 
     const outBuf = ctx.createBuffer(1, outLen, sr);
@@ -347,9 +358,12 @@
     const fadeOutSamples = Math.min(outLen, Math.max(48, Math.floor(0.012 * sr)));
 
     let peak = 0.001;
+    const warp = clamp(p.warp || 0, -0.55, 0.55);
     for (let i = 0; i < outLen; i++) {
       const nt = i / (outLen - 1);
-      const pVal = clamp(interpolateCurve(pCurve, nt), -1, 1);
+      // True horizontal time-warp: negative shifts energy forward (punchy kick), positive shifts late (riser swell!)
+      const warpedT = warp === 0 ? nt : Math.pow(clamp(nt, 0.0001, 1), Math.pow(2, warp * 1.9));
+      const pVal = clamp(interpolateCurve(pCurve, warpedT), -1, 1);
       const rate = baseRate * Math.pow(2, (pVal * pitchDepth) / 12);
 
       const idx = s0 + Math.floor(readPos);
@@ -358,7 +372,9 @@
         const frac = readPos - Math.floor(readPos);
         sample = rawData[idx] * (1 - frac) + rawData[idx + 1] * frac;
       }
-      readPos += rate;
+      // Warp playback speed locally so dragging inside the wave physically compresses/stretches the fart!
+      const warpSpeed = warp === 0 ? 1 : (1 + warp * (0.5 - nt) * 1.6);
+      readPos += Math.max(0.18, rate * warpSpeed);
       if (readPos >= sliceLen - 1) break;
 
       // Gentle non-quacky tone shaping blended with raw fart body (keeps real fartishness!)
@@ -689,11 +705,32 @@
       if (!entry && this.rawBuffers.has(inst.sampleFilename)) {
         entry = this.bakeInstrument(inst);
       }
-      if (entry && entry.buffer) {
-        this.triggerBuffer(entry.buffer, opts);
+      if (!entry || !entry.buffer) return false;
+
+      // Arpeggiator mode for ANY fart sound! Plays a tight pitch-shifting musical pattern.
+      const arpMode = (inst.params && inst.params.arpMode) || 'off';
+      if (arpMode !== 'off' && !opts.skipArp) {
+        const patterns = {
+          up: [0, 3, 7, 10],
+          down: [10, 7, 3, 0],
+          bounce: [0, 4, 7, 12],
+        };
+        const notes = patterns[arpMode] || patterns.up;
+        const stepMs = 110;
+        notes.forEach((semi, idx) => {
+          setTimeout(() => {
+            this.triggerBuffer(entry.buffer, {
+              ...opts,
+              semitoneOffset: (opts.semitoneOffset || 0) + semi,
+              velocity: (opts.velocity != null ? opts.velocity : 0.9) * (idx === 0 ? 1.0 : 0.86),
+            });
+          }, idx * stepMs);
+        });
         return true;
       }
-      return false;
+
+      this.triggerBuffer(entry.buffer, opts);
+      return true;
     }
 
     async playInstrument(inst, opts = {}) {

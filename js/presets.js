@@ -17,6 +17,7 @@
     { id: 'studio_rim', name: 'Real Rimshot', role: 'bongo', isStudio: true, studioKind: 'studio_rim', sampleFilename: '', sampleName: 'Studio', params: { pitch: 0, wetness: 0 } },
     { id: 'studio_cowbell', name: 'Real Cowbell', role: 'bongo', isStudio: true, studioKind: 'studio_cowbell', sampleFilename: '', sampleName: 'Studio', params: { pitch: 0, wetness: 0 } },
     { id: 'studio_stab', name: 'Synth Chord Stab', role: 'lead', isStudio: true, studioKind: 'studio_stab', sampleFilename: '', sampleName: 'Studio', params: { pitch: 0, wetness: 0 } },
+    { id: 'studio_arp', name: 'Arpeggiator Lead', role: 'lead', isStudio: true, studioKind: 'studio_arp', sampleFilename: '', sampleName: 'Studio', params: { pitch: 0, wetness: 0 } },
     { id: 'studio_brass', name: 'Brass Hit', role: 'lead', isStudio: true, studioKind: 'studio_brass', sampleFilename: '', sampleName: 'Studio', params: { pitch: 0, wetness: 0 } },
     { id: 'studio_crash', name: 'Crash Cymbal', role: 'hihat', isStudio: true, studioKind: 'studio_crash', sampleFilename: '', sampleName: 'Studio', params: { pitch: 0, wetness: 0 } },
 
@@ -61,6 +62,11 @@
       sampleFilename: '523930__moondogg__harley-davidson.m4a', sampleName: 'Harley Davidson',
       params: { trimStart: 0.0, trimEnd: 0.58, pitch: -2, pitchDrop: 0.65, decay: 0.95, filterType: 'lowpass', filterFreq: 1900, wetness: 0.50, drive: 0.26, oscillations: 0.75, squeeze: 0.10, stretch: 1.35, envelope: [0.14, 0.42, 0.74, 1.0, 0.18], pitchCurve: [-0.65, -0.25, 0.15, 0.55, 0.85] },
     },
+    {
+      id: 'inst_arp_fart', name: 'Fart Arpeggiator', role: 'lead',
+      sampleFilename: '558488__jixolros__small-realpoot110-bullfrog.wav', sampleName: 'Bullfrog',
+      params: { trimStart: 0.0, trimEnd: 0.6, pitch: 2, pitchDrop: 0.15, decay: 0.19, filterType: 'lowpass', filterFreq: 1800, wetness: 0.34, drive: 0.24, oscillations: 0.5, squeeze: 0.3, stretch: 0.95, arpMode: 'up', envelope: [1.0, 0.72, 0.35, 0.08, 0.0], pitchCurve: [0.1, 0.0, 0.0, 0.0, 0.0] },
+    },
   ];
 
   function pat(str, pitches = null) {
@@ -81,6 +87,7 @@
         { instId: 'studio_clap', mute: false, steps: pat('....X.......X...') },
         { instId: 'studio_hat', mute: false, steps: pat('..x...x...x...x.') },
         { instId: 'studio_bass', mute: false, steps: pat('X..x..x...x..x..', [0,0,0,3,0,0,5,0,0,0,-2,0,0,3,0,0]) },
+        { instId: 'studio_arp', mute: false, steps: pat('x.......x.......', [0,0,0,0,0,0,0,0,5,0,0,0,0,0,0,0]) },
         { instId: 'inst_bongo_frog', mute: false, steps: pat('......x.......x.', [0,0,0,0,0,0,5,0,0,0,0,0,0,0,7,0]) },
         { instId: 'inst_lead_horn', mute: false, steps: pat('..x.......x...x.', [0,0,0,0,0,0,0,0,0,0,7,0,0,0,3,0]) },
       ],
@@ -139,6 +146,7 @@
         { instId: 'studio_hat', mute: false, steps: pat('..X...X...X...X.') },
         { instId: 'studio_bass', mute: false, steps: pat('X..x..x...x..x..', [0,0,0,3,0,0,5,0,0,0,-2,0,0,3,0,0]) },
         { instId: 'studio_stab', mute: false, steps: pat('..x...x...x..x..', [0,0,0,0,0,0,3,0,0,0,5,0,0,0,0,0]) },
+        { instId: 'studio_arp', mute: false, steps: pat('x.......x.......', [0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0]) },
         { instId: 'studio_crash', mute: false, steps: pat('X...............') },
       ],
     },
