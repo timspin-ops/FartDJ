@@ -233,6 +233,13 @@ button, select, input { font-family: inherit; }
   .fdj-dj-grid[data-view="A"] .fdj-deck[data-deck="B"], .fdj-dj-grid[data-view="B"] .fdj-deck[data-deck="A"] { display: flex !important; }
   .fdj-dj-grid[data-view="B"] .fdj-mixer { order: 0 !important; }
 }
+@media (min-width: 768px) and (orientation: landscape) {
+  .fdj-big-pad-grid { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); gap: 10px; }
+  .fdj-step-dots { flex: 0 0 28px; gap: 6px; }
+  .fdj-dot { height: 24px; border-radius: 7px; font-size: 0.7rem; font-weight: 800; display: grid; place-items: center; color: rgba(255,255,255,0.45); cursor: pointer; }
+  .fdj-dot.is-now { color: #090F1A; transform: none; }
+  .fdj-dot.is-has-fart { color: #052E16; opacity: 0.9; }
+}
 @media (orientation: portrait) and (max-width: 720px) {
   .fdj-dj-grid[data-view="both"] { grid-template-columns: 1fr; grid-template-rows: 1fr 56px 1fr; }
   .fdj-dj-grid[data-view="both"] .fdj-mixer { flex-direction: row; align-items: center; padding: 5px; }

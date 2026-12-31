@@ -208,26 +208,24 @@
   }
 
   /**
-   * Pure-JS studio drum & bass baker so users can mix REAL punchy club instruments
-   * with obvious, tuned fart samples! Zero extra audio nodes at playback time.
+   * Pure-JS modern warm club instrument baker (NO harsh 1980s unfiltered saw/square buzz!).
+   * Every melodic/harmonic voice runs through a warm 1-pole low-pass filter envelope.
    */
   function bakeStudioInstrument(ctx, kind) {
     const sr = ctx.sampleRate || 44100;
     const dur =
-      kind === 'studio_hat' ? 0.08 :
-      kind === 'studio_rim' ? 0.09 :
-      kind === 'studio_cowbell' ? 0.24 :
-      kind === 'studio_crash' ? 0.65 :
-      kind === 'studio_bass' ? 0.42 :
-      kind === 'studio_stab' ? 0.34 :
-      kind === 'studio_arp' ? 0.64 :
-      kind === 'studio_brass' ? 0.40 : 0.28;
+      kind === 'studio_hat' ? 0.075 :
+      kind === 'studio_rim' ? 0.085 :
+      kind === 'studio_cowbell' ? 0.18 :
+      kind === 'studio_crash' ? 0.72 :
+      kind === 'studio_bass' ? 0.44 :
+      kind === 'studio_stab' ? 0.46 :
+      kind === 'studio_arp' ? 0.68 :
+      kind === 'studio_brass' ? 0.42 : 0.30;
     const len = Math.floor(sr * dur);
     const buf = ctx.createBuffer(1, len, sr);
     const d = buf.getChannelData(0);
-    let phase = 0;
-    let phase2 = 0;
-    let phase3 = 0;
+    let p1 = 0, p2 = 0, p3 = 0, lp = 0, lp2 = 0;
     let seed = 1337;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed / 1073741823.5) - 1; };
 
@@ -235,61 +233,88 @@
       const t = i / sr;
       let v = 0;
       if (kind === 'studio_kick') {
-        const f = 46 + 135 * Math.exp(-t * 28);
-        phase += (2 * Math.PI * f) / sr;
-        v = Math.sin(phase) * Math.exp(-t * 9.5) + rand() * Math.exp(-t * 140) * 0.12;
+        // Punchy modern sub-club kick (tight click + round 52 Hz boom)
+        const f = 50 + 145 * Math.exp(-t * 32);
+        p1 += (2 * Math.PI * f) / sr;
+        const click = rand() * Math.exp(-t * 190) * 0.18;
+        v = Math.tanh((Math.sin(p1) * 1.15 + click) * 1.25) * Math.exp(-t * 8.5);
       } else if (kind === 'studio_snare') {
-        phase += (2 * Math.PI * (195 * Math.exp(-t * 12))) / sr;
-        v = (Math.sin(phase) * 0.42 + rand() * 0.58) * Math.exp(-t * 16);
+        // Tight modern snare (warm shell + crisp filtered snap)
+        p1 += (2 * Math.PI * (185 + 90 * Math.exp(-t * 28))) / sr;
+        const n = rand();
+        lp += 0.28 * (n - lp);
+        const snap = n - lp * 0.4;
+        v = (Math.sin(p1) * 0.44 + snap * 0.56) * Math.exp(-t * 15);
       } else if (kind === 'studio_hat') {
-        const hp = rand() - (i > 0 ? rand() * 0.5 : 0);
-        v = hp * Math.exp(-t * 58) * 0.65;
+        // Silky closed hat
+        const n = rand();
+        lp += 0.14 * (n - lp);
+        const hp = n - lp;
+        v = hp * Math.exp(-t * 62) * 0.62;
       } else if (kind === 'studio_clap') {
-        const b1 = Math.exp(-Math.pow((t - 0.008) / 0.006, 2));
-        const b2 = Math.exp(-Math.pow((t - 0.024) / 0.007, 2)) * 0.85;
-        const b3 = Math.exp(-Math.pow((t - 0.042) / 0.028, 2)) * 0.9;
-        v = rand() * Math.min(1, b1 + b2 + b3) * 0.72;
+        // Layered tight house clap
+        const b1 = Math.exp(-Math.pow((t - 0.006) / 0.005, 2));
+        const b2 = Math.exp(-Math.pow((t - 0.019) / 0.006, 2)) * 0.85;
+        const b3 = Math.exp(-Math.pow((t - 0.036) / 0.032, 2)) * 0.92;
+        const n = rand();
+        lp += 0.22 * (n - lp);
+        v = (n - lp * 0.35) * Math.min(1, b1 + b2 + b3) * 0.72;
       } else if (kind === 'studio_bass') {
-        const f = 65.41; // C2
-        phase += (2 * Math.PI * f) / sr;
-        const saw = ((phase / (2 * Math.PI)) % 1) * 2 - 1;
-        v = Math.tanh((saw * 0.6 + Math.sin(phase) * 0.7) * 1.4) * Math.min(1, t * 80) * Math.exp(-t * 4.5);
+        // Warm deep-house filtered sub bass (C2) — NO 8-bit buzz!
+        p1 += (2 * Math.PI * 65.41) / sr;
+        p2 += (2 * Math.PI * 130.82) / sr;
+        const raw = Math.sin(p1) * 0.78 + Math.sin(p2) * 0.28;
+        const cut = 0.04 + 0.10 * Math.exp(-t * 9);
+        lp += cut * (raw - lp);
+        v = Math.tanh(lp * 1.8) * Math.min(1, t * 110) * Math.exp(-t * 4.2);
       } else if (kind === 'studio_rim') {
-        phase += (2 * Math.PI * 1680) / sr;
-        v = (Math.sin(phase) * 0.6 + rand() * 0.4) * Math.exp(-t * 55);
+        p1 += (2 * Math.PI * 1180) / sr;
+        p2 += (2 * Math.PI * 460) / sr;
+        v = (Math.sin(p1) * 0.45 + Math.sin(p2) * 0.35 + rand() * 0.2) * Math.exp(-t * 58);
       } else if (kind === 'studio_cowbell') {
-        phase += (2 * Math.PI * 540) / sr;
-        phase2 += (2 * Math.PI * 800) / sr;
-        const sq = (Math.sin(phase) > 0 ? 1 : -1) * 0.5 + (Math.sin(phase2) > 0 ? 1 : -1) * 0.5;
-        v = sq * Math.exp(-t * 14) * 0.55;
+        // Warm filtered metallic woodblock/perc (replaces harsh square-wave buzzer!)
+        p1 += (2 * Math.PI * 560) / sr;
+        p2 += (2 * Math.PI * 845) / sr;
+        const raw = Math.sin(p1) * 0.58 + Math.sin(p2) * 0.42;
+        lp += 0.26 * (raw - lp);
+        v = lp * Math.exp(-t * 20) * 0.72;
       } else if (kind === 'studio_stab') {
-        // Minor-7th house chord stab (C4, Eb4, G4)
-        phase += (2 * Math.PI * 261.63) / sr;
-        phase2 += (2 * Math.PI * 311.13) / sr;
-        phase3 += (2 * Math.PI * 392.00) / sr;
-        const s1 = ((phase / (2 * Math.PI)) % 1) * 2 - 1;
-        const s2 = ((phase2 / (2 * Math.PI)) % 1) * 2 - 1;
-        const s3 = ((phase3 / (2 * Math.PI)) % 1) * 2 - 1;
-        v = Math.tanh((s1 + s2 + s3) * 0.55) * Math.min(1, t * 90) * Math.exp(-t * 7.5) * 0.78;
+        // Warm Rhodes-style deep house minor-7th chord (C4, Eb4, G4) — silky & lush!
+        p1 += (2 * Math.PI * 261.63) / sr;
+        p2 += (2 * Math.PI * 311.13) / sr;
+        p3 += (2 * Math.PI * 392.00) / sr;
+        const bell = Math.sin(p1 * 2) * Math.exp(-t * 14) * 0.16;
+        const raw = (Math.sin(p1) + Math.sin(p2) + Math.sin(p3)) * 0.34 + bell;
+        const cut = 0.06 + 0.18 * Math.exp(-t * 7);
+        lp += cut * (raw - lp);
+        v = lp * Math.min(1, t * 120) * Math.exp(-t * 5.2) * 1.15;
       } else if (kind === 'studio_arp') {
-        // Shimmering 4-note rising minor-7th synth arpeggio (C4 -> Eb4 -> G4 -> Bb4)
+        // Warm plucked synth arpeggio (C4 -> Eb4 -> G4 -> Bb4) through soft low-pass!
         const notes = [261.63, 311.13, 392.00, 466.16];
         const stepDur = dur / notes.length;
         const idxN = Math.min(notes.length - 1, Math.floor(t / stepDur));
         const lt = t - idxN * stepDur;
-        phase += (2 * Math.PI * notes[idxN]) / sr;
-        const saw = ((phase / (2 * Math.PI)) % 1) * 2 - 1;
-        const tri = 2 * Math.abs(2 * ((phase / (2 * Math.PI)) % 1) - 1) - 1;
-        v = Math.tanh((saw * 0.55 + tri * 0.45) * 1.2) * Math.min(1, lt * 120) * Math.exp(-lt * 10) * 0.72;
+        const f = notes[idxN];
+        p1 += (2 * Math.PI * f) / sr;
+        p2 += (2 * Math.PI * f * 2) / sr;
+        const raw = Math.sin(p1) * 0.72 + Math.sin(p2) * 0.22 * Math.exp(-lt * 16);
+        lp += 0.22 * (raw - lp);
+        v = lp * Math.min(1, lt * 140) * Math.exp(-lt * 9.5) * 0.95;
       } else if (kind === 'studio_brass') {
-        phase += (2 * Math.PI * 196.0) / sr;
-        phase2 += (2 * Math.PI * 293.66) / sr;
-        const s1 = ((phase / (2 * Math.PI)) % 1) * 2 - 1;
-        const s2 = ((phase2 / (2 * Math.PI)) % 1) * 2 - 1;
-        v = Math.tanh((s1 * 0.7 + s2 * 0.5) * 1.5) * Math.min(1, t * 35) * Math.exp(-t * 4.2) * 0.72;
+        // Warm analog pad/brass hit (low-passed fifth)
+        p1 += (2 * Math.PI * 196.0) / sr;
+        p2 += (2 * Math.PI * 293.66) / sr;
+        const s1 = ((p1 / (2 * Math.PI)) % 1) * 2 - 1;
+        const s2 = ((p2 / (2 * Math.PI)) % 1) * 2 - 1;
+        const raw = (s1 * 0.55 + s2 * 0.45);
+        const cut = 0.05 + 0.16 * Math.exp(-t * 6);
+        lp += cut * (raw - lp);
+        lp2 += cut * (lp - lp2);
+        v = lp2 * Math.min(1, t * 45) * Math.exp(-t * 4.0) * 1.35;
       } else if (kind === 'studio_crash') {
-        const hp = rand() - (i > 0 ? rand() * 0.4 : 0);
-        v = hp * Math.exp(-t * 4.8) * 0.62;
+        const n = rand();
+        lp += 0.12 * (n - lp);
+        v = (n - lp) * Math.exp(-t * 4.6) * 0.58;
       }
       if (i < 32) v *= i / 32;
       d[i] = clamp(v, -0.95, 0.95);
@@ -353,6 +378,22 @@
     let hpPrevOut = 0;
     const hpAlpha = clamp(rc / (rc + dt), 0.01, 0.99);
 
+    let wSeed = 4242;
+    const wRand = () => { wSeed = (wSeed * 16807) % 2147483647; return (wSeed / 1073741823.5); };
+    // Pre-generate irregular wet bubble pop times for unmistakably squelchy WET / SWAMP farts!
+    const bubbleTimes = [];
+    if (wet > 0.32) {
+      const count = Math.floor(3 + wet * 16);
+      for (let b = 0; b < count; b++) {
+        bubbleTimes.push({
+          t: 0.04 + wRand() * 0.88,
+          w: 0.012 + wRand() * 0.022,
+          f: 260 + wRand() * 520,
+          amp: 0.25 + wRand() * 0.45,
+        });
+      }
+    }
+
     let readPos = 0;
     const fadeInSamples = Math.min(outLen, Math.max(24, Math.floor(0.003 * sr)));
     const fadeOutSamples = Math.min(outLen, Math.max(48, Math.floor(0.012 * sr)));
@@ -364,7 +405,9 @@
       // True horizontal time-warp: negative shifts energy forward (punchy kick), positive shifts late (riser swell!)
       const warpedT = warp === 0 ? nt : Math.pow(clamp(nt, 0.0001, 1), Math.pow(2, warp * 1.9));
       const pVal = clamp(interpolateCurve(pCurve, warpedT), -1, 1);
-      const rate = baseRate * Math.pow(2, (pVal * pitchDepth) / 12);
+      // Micro-pitch bubble wobble when wet > 0.35 (makes it gurgle like a real juicy fart!)
+      const bubbleWobble = wet > 0.3 ? Math.sin(nt * (24 + wet * 42) * Math.PI * 2) * (wet - 0.25) * 0.14 : 0;
+      const rate = baseRate * Math.pow(2, (pVal * pitchDepth) / 12) * (1 + bubbleWobble);
 
       const idx = s0 + Math.floor(readPos);
       let sample = 0;
@@ -372,12 +415,11 @@
         const frac = readPos - Math.floor(readPos);
         sample = rawData[idx] * (1 - frac) + rawData[idx + 1] * frac;
       }
-      // Warp playback speed locally so dragging inside the wave physically compresses/stretches the fart!
       const warpSpeed = warp === 0 ? 1 : (1 + warp * (0.5 - nt) * 1.6);
       readPos += Math.max(0.18, rate * warpSpeed);
       if (readPos >= sliceLen - 1) break;
 
-      // Gentle non-quacky tone shaping blended with raw fart body (keeps real fartishness!)
+      // Gentle non-quacky tone shaping blended with raw fart body
       let filtered = sample;
       lpState += lpAlpha * (sample - lpState);
       if (fType === 'lowpass') {
@@ -392,11 +434,26 @@
         filtered = hp * 0.65 + sample * 0.35;
       }
 
-      // Acoustic Wetness: low-mid bubble squelch modulation (NOT a wah-wah duck filter!)
-      if (wet > 0.03) {
+      // REAL Acoustic Wetness (DRY = crisp airy puff <-> SWAMP = unmistakable bubbly squelch pops!)
+      if (wet < 0.22) {
+        // Dry airy puff: thin out the mud below ~200 Hz so it sounds dusty-dry!
+        lpWet += 0.04 * (filtered - lpWet);
+        filtered = filtered - lpWet * (0.65 * (1 - wet / 0.22));
+      } else {
+        // Damp/Juicy/Wet/Swamp: gurgling modulation + irregular wet micro-bubble pops!
         lpWet += wetAlpha * (sample - lpWet);
-        const bubble = 0.52 + 0.48 * Math.sin(nt * (16 + wet * 28) * Math.PI * 2);
-        filtered += lpWet * wet * 0.55 * bubble;
+        const modDepth = (wet - 0.18) * 0.92;
+        const gurgle = 1 - modDepth * 0.52 + modDepth * 0.58 * Math.sin(nt * (18 + wet * 36) * Math.PI * 2);
+        let popSum = 0;
+        for (let b = 0; b < bubbleTimes.length; b++) {
+          const bb = bubbleTimes[b];
+          const dtB = nt - bb.t;
+          if (Math.abs(dtB) < bb.w) {
+            const win = 1 - Math.abs(dtB) / bb.w;
+            popSum += Math.sin(dtB * bb.f * Math.PI * 2) * win * win * bb.amp;
+          }
+        }
+        filtered = filtered * gurgle + (lpWet * 0.72 + popSum * 0.55) * (wet - 0.15);
       }
 
       // Optional sphincter oscillation booster
@@ -786,10 +843,32 @@
       };
     }
 
-    playScratchChirp(rate = 1.0) {
-      const buf = Array.from(this.rawBuffers.values())[0];
+    playNeedleDrop() {
+      const ctx = this.unlockAudio();
+      const sr = ctx.sampleRate || 44100;
+      const len = Math.floor(sr * 0.14);
+      const buf = ctx.createBuffer(1, len, sr);
+      const d = buf.getChannelData(0);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const thump = Math.sin(2 * Math.PI * (85 * Math.exp(-t * 28)) * t) * Math.exp(-t * 36) * 0.65;
+        const n = (Math.random() * 2 - 1);
+        lp += 0.3 * (n - lp);
+        const crack = (n - lp) * Math.exp(-t * 22) * (Math.random() < 0.08 ? 0.9 : 0.22);
+        d[i] = clamp(thump + crack, -0.95, 0.95);
+      }
+      this.triggerBuffer(buf, { solo: true, velocity: 0.75 });
+    }
+
+    playScratchChirp(rate = 1.0, preferredInst = null) {
+      const entry = preferredInst ? this.bakedBuffers.get(preferredInst.id) : null;
+      const buf = (entry && entry.buffer) || Array.from(this.rawBuffers.values())[0];
       if (!buf) return;
-      this.triggerBuffer(buf, { velocity: 0.42, semitoneOffset: clamp(rate * 2.5, -6, 6) });
+      this.triggerBuffer(buf, {
+        velocity: Math.min(0.85, 0.35 + Math.abs(rate) * 0.12),
+        semitoneOffset: clamp(rate * 3.5, -10, 10),
+      });
     }
 
     createDeckBus() {

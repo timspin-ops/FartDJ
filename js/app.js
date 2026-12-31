@@ -49,8 +49,8 @@
     djView: 'both',
     xfader: 0.5,
     decks: {
-      A: { trackId: null, playing: false, step: -1, timer: null, bus: null, tempo: 1.0, angle: 0, scratching: false, lastAngle: 0, lastChirp: 0 },
-      B: { trackId: null, playing: false, step: -1, timer: null, bus: null, tempo: 1.0, angle: 0, scratching: false, lastAngle: 0, lastChirp: 0 },
+      A: { trackId: null, playing: false, needleDown: true, step: -1, timer: null, bus: null, tempo: 1.0, angle: 0, scratching: false, draggingArm: false, lastAngle: 0, lastChirp: 0 },
+      B: { trackId: null, playing: false, needleDown: true, step: -1, timer: null, bus: null, tempo: 1.0, angle: 0, scratching: false, draggingArm: false, lastAngle: 0, lastChirp: 0 },
     },
   };
 
@@ -273,6 +273,12 @@
       const hasFart = trk.lanes.some((l) => l.isOverdub && l.steps[s] && l.steps[s].active);
       d.className = 'fdj-dot' + (s % 4 === 0 ? ' is-beat' : '') + (hasFart ? ' is-has-fart' : '') + (s === state.busStep ? ' is-now' : '');
       d.dataset.s = String(s);
+      d.textContent = String(s + 1);
+      d.addEventListener('click', () => {
+        if (!hasFart) return;
+        trk.lanes.forEach((l) => { if (l.isOverdub && l.steps[s]) l.steps[s].active = false; });
+        persist(); renderStepDots();
+      });
       wrap.appendChild(d);
     }
   }
@@ -440,15 +446,21 @@
     ensureDeckBuses();
     const d = state.decks[w]; const btn = $(`btn-deck-${w.toLowerCase()}-play`);
     if (d.playing) { d.playing = false; clearTimeout(d.timer); d.timer = null; btn.textContent = '▶'; }
-    else { d.playing = true; btn.textContent = '■'; tickDeck(w); }
+    else {
+      if (!d.needleDown) { d.needleDown = true; engine.playNeedleDrop(); }
+      d.playing = true; btn.textContent = '■'; tickDeck(w);
+    }
+    drawVinyl(w);
   }
   function tickDeck(w) {
     const d = state.decks[w]; if (!d.playing) return;
     const trk = getTrack(d.trackId); d.step = (d.step + 1) % 16;
-    trk.lanes.forEach((l) => {
-      if (l.mute) return; const c = l.steps[d.step];
-      if (c && c.active) engine.playInstrumentSync(getInst(l.instId), { velocity: c.velocity || 0.85, semitoneOffset: c.semi || 0, destNode: d.bus.input });
-    });
+    if (d.needleDown) {
+      trk.lanes.forEach((l) => {
+        if (l.mute) return; const c = l.steps[d.step];
+        if (c && c.active) engine.playInstrumentSync(getInst(l.instId), { velocity: c.velocity || 0.85, semitoneOffset: c.semi || 0, destNode: d.bus.input });
+      });
+    }
     d.timer = setTimeout(() => tickDeck(w), Math.max(45, (60000 / Math.max(60, trk.bpm * d.tempo)) / 4));
   }
   function drawVinyl(w) {
@@ -471,27 +483,85 @@
     ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -r * 0.38); ctx.lineTo(0, -r + 6); ctx.stroke();
     ctx.fillStyle = '#94A3B8'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    const armA = d.playing ? 0.35 + ((Math.max(0, d.step) % 16) / 16) * 0.14 : 0.04;
-    ctx.save(); ctx.translate(W - 42, 62); ctx.rotate(armA);
+    // Interactive draggable S-arm tonearm! Lift off to rest, drop on outer/mid/inner groove!
+    const armA = d.needleDown ? (0.34 + ((Math.max(0, d.step) % 16) / 16) * 0.22) : -0.08;
+    ctx.save(); ctx.translate(W - 42, 62);
+    // Subtle gold ring cue around pivot showing tonearm is interactive
+    ctx.strokeStyle = d.needleDown ? 'rgba(34,197,94,0.45)' : 'rgba(250,204,21,0.55)';
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.stroke();
+    ctx.rotate(armA);
     ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, 48); ctx.bezierCurveTo(0, 82, -18, 92, -22, 128); ctx.stroke();
     ctx.fillStyle = '#111827'; ctx.fillRect(-29, 128, 14, 22);
-    ctx.fillStyle = '#22C55E'; ctx.fillRect(-26, 144, 8, 5);
+    ctx.fillStyle = d.needleDown ? '#22C55E' : '#FACC15'; ctx.fillRect(-26, 144, 8, 5);
     ctx.restore();
+    // Tiny label cue for tonearm lift/drop
+    ctx.fillStyle = d.needleDown ? 'rgba(34,197,94,0.85)' : 'rgba(250,204,21,0.92)';
+    ctx.font = '800 8px Plus Jakarta Sans, sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(d.needleDown ? 'NEEDLE ON' : 'DROP ARM', W - 10, H - 10);
   }
   function bindScratch(w) {
     const c = $('canvas-vinyl-' + w.toLowerCase()); const d = state.decks[w];
+    const localPt = (e) => {
+      const r = c.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height };
+    };
     const ang = (e) => { const r = c.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
-    c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); d.scratching = true; d.lastAngle = ang(e); });
+
+    c.addEventListener('pointerdown', (e) => {
+      c.setPointerCapture(e.pointerId);
+      const pt = localPt(e);
+      // Right-hand side of deck = Tonearm / Drop the Needle!
+      if (pt.x > c.width * 0.72) {
+        d.draggingArm = true;
+        return;
+      }
+      d.scratching = true;
+      d.lastAngle = ang(e);
+    });
     c.addEventListener('pointermove', (e) => {
+      if (d.draggingArm) {
+        const pt = localPt(e);
+        if (pt.x < c.width * 0.76) {
+          // Dropping/dragging needle across outer -> inner groove seeks step 0..15!
+          const distFromCenter = Math.hypot(pt.x - 132, pt.y - c.height / 2);
+          const norm = Math.max(0, Math.min(1, 1 - (distFromCenter - 40) / 72));
+          d.step = Math.floor(norm * 15);
+          if (!d.needleDown) { d.needleDown = true; engine.playNeedleDrop(); }
+          drawVinyl(w);
+        }
+        return;
+      }
       if (!d.scratching) return;
       const a = ang(e); let delta = a - d.lastAngle;
       if (delta > Math.PI) delta -= Math.PI * 2; if (delta < -Math.PI) delta += Math.PI * 2;
       d.angle += delta; d.lastAngle = a;
-      if (Math.abs(delta) > 0.05 && performance.now() - d.lastChirp > 90) { d.lastChirp = performance.now(); engine.playScratchChirp(delta * 8); }
+      if (Math.abs(delta) > 0.045 && performance.now() - d.lastChirp > 75) {
+        d.lastChirp = performance.now();
+        // Scratch using the track's actual fart/lead instrument!
+        const trk = getTrack(d.trackId);
+        const fartLane = trk.lanes.find((l) => !getInst(l.instId).isStudio) || trk.lanes[0];
+        const scratchInst = fartLane ? getInst(fartLane.instId) : state.pads[0];
+        engine.playScratchChirp(delta * 9, scratchInst);
+      }
       drawVinyl(w);
     });
-    const end = () => { d.scratching = false; };
+    const end = (e) => {
+      if (d.draggingArm) {
+        const pt = localPt(e);
+        d.draggingArm = false;
+        // Quick tap on tonearm toggles needle lifted/dropped with vinyl crackle!
+        if (pt.x > c.width * 0.72) {
+          d.needleDown = !d.needleDown;
+          if (d.needleDown) {
+            engine.playNeedleDrop();
+            if (!d.playing) toggleDeck(w);
+          }
+        }
+        drawVinyl(w);
+      }
+      d.scratching = false;
+    };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
   }
 
