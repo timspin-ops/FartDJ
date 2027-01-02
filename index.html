@@ -8,12 +8,12 @@
   <title>FartDJ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/fartdj.css?v=21" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/fartdj.css?v=28" />
 </head>
 <body>
   <!-- ================================================================
-       SLEEK FULL-SCREEN GREEN MIST SPLASH (Mist overtakes -> DJ sniffs -> falls!)
+       FUN GREEN MIST SPLASH (Unlocks Web Audio on tap!)
   ================================================================ -->
   <div id="splash-screen" class="fdj-splash">
     <div class="fdj-mist-stage" aria-hidden="true">
@@ -62,17 +62,20 @@
     </div>
 
     <h1 class="fdj-splash-title">FartDJ</h1>
-    <p class="fdj-splash-sub">Tap farts live over the beat.</p>
-    <button id="btn-enter-studio" class="fdj-enter-btn" type="button">Enter Studio</button>
+    <p class="fdj-splash-sub">48 Real Farts • Jam • Mold &amp; Save • Scratch</p>
+    <button id="btn-enter-studio" class="fdj-enter-btn" type="button">💨 Drop the Beat</button>
   </div>
 
   <!-- ================================================================
-       2-TAB ZERO-SCROLL SHELL:  PADS (Farts over Beat Bus)  |  DJ
+       3-TAB SHELL:  PLAY  |  LAB (All 48 + Mold & Save)  |  DJ
   ================================================================ -->
   <div id="app-shell" class="fdj-shell">
     <nav class="fdj-nav" role="tablist" aria-label="Studio">
-      <button class="fdj-nav-btn is-active" data-tab="pads" role="tab" aria-selected="true">
-        <span class="fdj-ico">💨</span><span class="fdj-lbl">Pads</span>
+      <button class="fdj-nav-btn is-active" data-tab="play" role="tab" aria-selected="true">
+        <span class="fdj-ico">💨</span><span class="fdj-lbl">Play</span>
+      </button>
+      <button class="fdj-nav-btn" data-tab="lab" role="tab" aria-selected="false">
+        <span class="fdj-ico">🧪</span><span class="fdj-lbl">Lab (48)</span>
       </button>
       <button class="fdj-nav-btn" data-tab="dj" role="tab" aria-selected="false">
         <span class="fdj-ico">💿</span><span class="fdj-lbl">DJ</span>
@@ -83,36 +86,65 @@
     </nav>
 
     <div class="fdj-stage">
-      <!-- ==================== TAB 1: LIVE FART PADS + BEAT BUS ==================== -->
-      <section id="panel-pads" class="fdj-panel is-active">
-        <!-- SLIM TOP BUS BAR (The Beat rides underneath!) -->
+      <!-- ==================== TAB 1: PLAY & LOOP ==================== -->
+      <section id="panel-play" class="fdj-panel is-active">
+        <!-- Clear Beat Bar -->
         <div class="fdj-bus-bar">
           <select id="select-bus-track" class="fdj-select-pill" aria-label="Backing Beat"></select>
-          <button id="btn-bus-play" class="fdj-pill-cta is-primary" type="button">▶ Beat</button>
-          <div class="fdj-bpm-chip">
+          <button id="btn-bus-play" class="fdj-pill-cta is-primary" type="button">▶ Play</button>
+          <div class="fdj-bpm-chip" title="Tempo (BPM)">
             <button id="btn-bpm-down" type="button">−</button>
-            <span id="val-bpm">124</span>
+            <span id="val-bpm">122</span>
             <button id="btn-bpm-up" type="button">+</button>
           </div>
-          <button id="btn-bus-overdub" class="fdj-pill-cta is-rec" type="button" title="Tap farts while beat plays to loop them!">●</button>
+          <button id="btn-bus-overdub" class="fdj-pill-cta is-rec" type="button" title="Record live farts into the beat loop">● Loop</button>
+          <button id="btn-bus-random" class="fdj-pill-cta is-amber-soft" type="button" title="Drop a random funny fart fill onto this beat">🎲 Fill</button>
           <button id="btn-bus-undo" class="fdj-pill-cta" type="button" title="Clear recorded farts on this beat">↺</button>
         </div>
 
-        <!-- Subtle 16-beat pulse dots showing the looping bus position -->
-        <div id="bus-step-dots" class="fdj-step-dots" aria-hidden="true"></div>
+        <!-- Auto-completing 3-step live guide (dismissible) -->
+        <div id="coach-bar" class="fdj-coach-bar">
+          <div class="fdj-coach-steps">
+            <span class="fdj-coach-chip" id="coach-play"><b>1</b> Hit ▶ Play</span>
+            <span class="fdj-coach-arrow">›</span>
+            <span class="fdj-coach-chip" id="coach-tap"><b>2</b> Tap Farts</span>
+            <span class="fdj-coach-arrow">›</span>
+            <span class="fdj-coach-chip" id="coach-loop"><b>3</b> Hit ● Loop to record</span>
+          </div>
+          <button id="btn-coach-close" class="fdj-coach-x" type="button" aria-label="Hide tips">✕</button>
+        </div>
 
-        <!-- CENTER STAGE: 8 HUGE REAL FART PADS (The Main Attraction!) -->
+        <!-- Recording Live Banner -->
+        <div id="rec-banner" class="fdj-rec-banner hidden">● LOOP RECORDING — Tap any fart pad to drop it on the beat!</div>
+
+        <!-- Interactive 16-beat groove bar showing beat hits & your recorded farts -->
+        <div id="bus-step-dots" class="fdj-step-dots" aria-label="16-beat loop"></div>
+
+        <!-- Pad Bank Bar: 32 curated real farts + Saved Mine + All 48 Crate! -->
+        <div class="fdj-bank-bar">
+          <div id="bank-tabs" class="fdj-bank-tabs">
+            <button class="fdj-bank-btn is-active" data-bank="hits" type="button">🔥 Hits</button>
+            <button class="fdj-bank-btn" data-bank="short" type="button">⚡ Short</button>
+            <button class="fdj-bank-btn" data-bank="wet" type="button">💧 Juicy</button>
+            <button class="fdj-bank-btn" data-bank="long" type="button">🎺 Epic</button>
+            <button class="fdj-bank-btn" data-bank="mine" type="button">⭐ Mine <span id="mine-count">0</span></button>
+          </div>
+          <button id="btn-open-all48" class="fdj-bank-all-btn" type="button">📦 All 48</button>
+        </div>
+
+        <!-- CENTER STAGE: 8 HUGE REAL FART PADS -->
         <div id="fart-pad-grid" class="fdj-big-pad-grid"></div>
 
-        <!-- BOTTOM QUICK STRIP FOR SELECTED PAD -->
+        <!-- Selected Pad Quick Controls Strip -->
         <div class="fdj-pad-strip">
+          <button id="btn-pad-mold" class="fdj-strip-btn is-amber" type="button">🧪 <span>Mold &amp; Save</span></button>
           <button id="btn-pad-swap" class="fdj-strip-btn is-blue" type="button">⇄ <span>Swap</span></button>
-          <div class="fdj-tune-inline">
+          <div class="fdj-tune-inline" title="Pitch (semitones)">
             <button id="btn-tune-down" class="fdj-mini-step" type="button">−</button>
             <span id="val-tune-st">0</span>
             <button id="btn-tune-up" class="fdj-mini-step" type="button">+</button>
           </div>
-          <div class="fdj-note-keys">
+          <div class="fdj-note-keys" title="Play selected fart as a melody">
             <button class="fdj-note-btn" data-semi="0" type="button">C</button>
             <button class="fdj-note-btn" data-semi="2" type="button">D</button>
             <button class="fdj-note-btn" data-semi="4" type="button">E</button>
@@ -121,16 +153,96 @@
           </div>
           <button id="btn-pad-arp" class="fdj-strip-btn" type="button">🎼 <span id="lbl-pad-arp">Arp</span></button>
           <button id="btn-pad-wet" class="fdj-strip-btn" type="button">💧 <span id="lbl-pad-wet">DAMP</span></button>
-          <button id="btn-pad-sculpt" class="fdj-strip-btn is-amber" type="button">∿ <span>Edit</span></button>
+          <button id="btn-pad-echo" class="fdj-strip-btn" type="button">🚽 <span id="lbl-pad-echo">Echo</span></button>
         </div>
       </section>
 
-      <!-- ==================== TAB 2: DJ BOOTH ==================== -->
+      <!-- ==================== TAB 2: LAB (ALL 48 CRATE + MOLD & SAVE) ==================== -->
+      <section id="panel-lab" class="fdj-panel">
+        <div class="fdj-lab-layout">
+          <!-- LEFT: MOLD & SAVE STUDIO -->
+          <div class="fdj-lab-mold">
+            <div class="fdj-lab-head">
+              <div>
+                <h2 class="fdj-lab-title" id="mold-heading">🧪 Mold &amp; Save</h2>
+                <div class="fdj-lab-sub" id="mold-source-label">Pick any fart on the right, twist it, then save!</div>
+              </div>
+              <button id="btn-mold-reset" class="fdj-mini-pill" type="button">Reset</button>
+            </div>
+
+            <!-- Interactive Waveform with Draggable Trim Handles -->
+            <div class="fdj-wave-wrap">
+              <div class="fdj-wave-box">
+                <canvas id="canvas-sculpt"></canvas>
+              </div>
+              <div class="fdj-wave-hint">↔ Drag green handles to trim start / end</div>
+            </div>
+
+            <!-- 8 One-Tap Magic Mold Presets -->
+            <div id="mold-presets-row" class="fdj-mold-presets"></div>
+
+            <!-- Sculpt Sliders -->
+            <div class="fdj-sculpt-sliders">
+              <label><span class="fdj-sl-top"><span>PITCH</span><b id="lbl-s-pitch">0 st</b></span><input id="rng-s-pitch" type="range" min="-16" max="16" step="1" value="0" /></label>
+              <label><span class="fdj-sl-top"><span>LENGTH</span><b id="lbl-s-stretch">1.0×</b></span><input id="rng-s-stretch" type="range" min="0.4" max="2.2" step="0.05" value="1.0" /></label>
+              <label><span class="fdj-sl-top"><span>WETNESS</span><b id="lbl-s-wet">DAMP</b></span><input id="rng-s-wet" type="range" min="0" max="1" step="0.02" value="0.22" /></label>
+              <label><span class="fdj-sl-top"><span>SUB BASS</span><b id="lbl-s-sub">0%</b></span><input id="rng-s-sub" type="range" min="0" max="1" step="0.02" value="0.0" /></label>
+              <label><span class="fdj-sl-top"><span>DRIVE</span><b id="lbl-s-drive">8%</b></span><input id="rng-s-drive" type="range" min="0" max="1" step="0.02" value="0.08" /></label>
+              <label><span class="fdj-sl-top"><span>FLAP</span><b id="lbl-s-osc">0%</b></span><input id="rng-s-osc" type="range" min="0" max="1" step="0.02" value="0.0" /></label>
+              <label><span class="fdj-sl-top"><span>TONE</span><b id="lbl-s-tone">90%</b></span><input id="rng-s-tone" type="range" min="0.1" max="1" step="0.02" value="0.9" /></label>
+              <label><span class="fdj-sl-top"><span>TILE ECHO</span><b id="lbl-s-echo">8%</b></span><input id="rng-s-echo" type="range" min="0" max="1" step="0.02" value="0.08" /></label>
+            </div>
+
+            <!-- Toggles + Audition -->
+            <div class="fdj-mold-toggles">
+              <button id="btn-mold-reverse" class="fdj-toggle-chip" type="button">⏪ Reverse</button>
+              <button id="btn-mold-arp" class="fdj-toggle-chip" type="button">🎼 Arp: <span id="lbl-mold-arp">Off</span></button>
+              <button id="btn-mold-raw" class="fdj-pill-cta" type="button">💨 Raw</button>
+              <button id="btn-mold-play" class="fdj-pill-cta is-primary" type="button">▶ Test</button>
+              <button id="btn-mold-random" class="fdj-pill-cta" type="button">🎲</button>
+            </div>
+
+            <!-- Save As Custom Instrument Box -->
+            <div class="fdj-save-box">
+              <div class="fdj-save-row">
+                <input id="inp-inst-name" class="fdj-name-inp" type="text" maxlength="20" placeholder="Name your fart instrument (e.g. Swamp Tuba)" />
+                <button id="btn-save-inst" class="fdj-pill-cta is-primary" type="button">💾 Save</button>
+                <button id="btn-update-inst" class="fdj-pill-cta is-blue hidden" type="button">↻ Update</button>
+              </div>
+              <div class="fdj-save-customize">
+                <div id="save-icon-row" class="fdj-icon-row"></div>
+                <div id="save-color-row" class="fdj-color-row"></div>
+                <button id="btn-send-to-pad" class="fdj-mini-pill is-amber-outline" type="button">→ Put on Active Pad</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: ALL 48 REAL FARTS CRATE + SAVED MY FARTS -->
+          <div class="fdj-lab-crate">
+            <div class="fdj-crate-head">
+              <div id="crate-tabs" class="fdj-crate-tabs">
+                <button class="fdj-seg-btn is-active" data-crate="all" type="button">🔥 All 48</button>
+                <button class="fdj-seg-btn" data-crate="mine" type="button">⭐ Mine <span id="crate-mine-count">0</span></button>
+                <button class="fdj-seg-btn" data-crate="short" type="button">⚡ Short</button>
+                <button class="fdj-seg-btn" data-crate="mid" type="button">💧 Mid</button>
+                <button class="fdj-seg-btn" data-crate="long" type="button">🎺 Long</button>
+              </div>
+              <input id="inp-crate-search" class="fdj-search-inp" type="search" placeholder="Search 48 farts (bullfrog, harley, squeak…)" />
+            </div>
+            <div id="crate-grid" class="fdj-crate-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: DJ BOOTH ==================== -->
       <section id="panel-dj" class="fdj-panel">
-        <div class="fdj-dj-focus-bar">
-          <button class="fdj-seg-btn is-active" data-djview="both" type="button">A + B</button>
-          <button class="fdj-seg-btn" data-djview="A" type="button">DECK A</button>
-          <button class="fdj-seg-btn" data-djview="B" type="button">DECK B</button>
+        <div class="fdj-dj-top-bar">
+          <div class="fdj-dj-focus-bar">
+            <button class="fdj-seg-btn is-active" data-djview="both" type="button">A + B</button>
+            <button class="fdj-seg-btn" data-djview="A" type="button">DECK A</button>
+            <button class="fdj-seg-btn" data-djview="B" type="button">DECK B</button>
+          </div>
+          <div class="fdj-dj-tip">Drag a spinning record back &amp; forth to scratch!</div>
         </div>
 
         <div id="dj-grid" class="fdj-dj-grid" data-view="both">
@@ -150,21 +262,32 @@
           </div>
 
           <div class="fdj-mixer">
-            <button id="btn-sync-decks" class="fdj-sync-btn" type="button">SYNC</button>
-            <button id="btn-swap-decks" class="fdj-swap-btn" type="button">⇄</button>
+            <div class="fdj-mixer-top">
+              <button id="btn-sync-decks" class="fdj-sync-btn" type="button">SYNC</button>
+              <button id="btn-swap-decks" class="fdj-swap-btn" type="button" title="Swap Deck A & B">⇄</button>
+            </div>
+
+            <div class="fdj-scratch-pick">
+              <span class="fdj-xf-lbl">SCRATCH FART</span>
+              <select id="select-scratch-fart" class="fdj-select-pill fdj-xs" aria-label="Scratch Fart"></select>
+            </div>
+
             <div class="fdj-xfader-wrap">
               <span class="fdj-xf-lbl">A</span>
               <input id="rng-xfader" type="range" min="0" max="1" step="0.01" value="0.5" class="fdj-xfader" />
               <span class="fdj-xf-lbl">B</span>
             </div>
-            <div class="fdj-fx-row">
-              <button class="fdj-drop-btn" data-drop="airhorn" type="button">📯</button>
-              <button class="fdj-drop-btn" data-drop="riser" type="button">🚀</button>
-              <button class="fdj-drop-btn" data-drop="slap" type="button">👏</button>
+
+            <div class="fdj-fx-grid">
+              <button class="fdj-drop-btn" data-macro="wikka" type="button">🎚 <span>Wikka</span></button>
+              <button class="fdj-drop-btn" data-macro="backspin" type="button">🌀 <span>Spin</span></button>
+              <button class="fdj-drop-btn" data-macro="airhorn" type="button">📯 <span>Horn</span></button>
+              <button class="fdj-drop-btn" data-macro="boom" type="button">🚽 <span>Boom</span></button>
             </div>
+
             <div class="fdj-rec-row">
               <button id="btn-dj-record" class="fdj-rec-btn" type="button">● REC</button>
-              <button id="btn-dj-email" class="fdj-mail-btn" type="button" disabled>✉</button>
+              <button id="btn-dj-email" class="fdj-mail-btn" type="button" disabled title="Share recorded mix">✉</button>
             </div>
           </div>
 
@@ -188,49 +311,33 @@
   </div>
 
   <!-- ================================================================
-       MODALS: 48-Fart Swap Picker & Quick Sculpt Sheet
+       QUICK SWAP PICKER MODAL (All 48 + ⭐ Mine, with preview button!)
   ================================================================ -->
   <div id="modal-fart-picker" class="fdj-modal hidden">
-    <div class="fdj-modal-card">
+    <div class="fdj-modal-card fdj-modal-wide">
       <div class="fdj-modal-head">
-        <h3 id="picker-title">Swap Fart on Pad</h3>
+        <h3 id="picker-title">Pick Any of 48 Farts</h3>
         <button class="fdj-icon-btn" data-close="modal-fart-picker" type="button">✕</button>
       </div>
-      <div id="fart-cat-tabs" class="fdj-cat-tabs">
-        <button class="fdj-seg-btn is-active" data-cat="short" type="button">⚡ Short</button>
-        <button class="fdj-seg-btn" data-cat="med" type="button">💧 Mid</button>
-        <button class="fdj-seg-btn" data-cat="long" type="button">🎸 Long</button>
-        <button class="fdj-seg-btn" data-cat="all" type="button">🔥 All</button>
+      <div class="fdj-picker-controls">
+        <div id="fart-cat-tabs" class="fdj-cat-tabs">
+          <button class="fdj-seg-btn is-active" data-cat="all" type="button">🔥 All 48</button>
+          <button class="fdj-seg-btn" data-cat="mine" type="button">⭐ Mine</button>
+          <button class="fdj-seg-btn" data-cat="short" type="button">⚡ Short</button>
+          <button class="fdj-seg-btn" data-cat="med" type="button">💧 Mid</button>
+          <button class="fdj-seg-btn" data-cat="long" type="button">🎺 Long</button>
+        </div>
+        <input id="inp-picker-search" class="fdj-search-inp" type="search" placeholder="Filter by name or sound…" />
       </div>
       <div id="fart-picker-grid" class="fdj-picker-grid"></div>
     </div>
   </div>
 
-  <div id="modal-sculpt" class="fdj-modal hidden">
-    <div class="fdj-modal-card fdj-modal-sculpt">
-      <div class="fdj-modal-head">
-        <h3 id="sculpt-title">Sculpt Pad</h3>
-        <button class="fdj-icon-btn" data-close="modal-sculpt" type="button">✕</button>
-      </div>
-      <div class="fdj-sculpt-scope-wrap">
-        <canvas id="canvas-sculpt"></canvas>
-      </div>
-      <div class="fdj-sculpt-sliders">
-        <label><span>LENGTH</span><input id="rng-sculpt-stretch" type="range" min="0.4" max="2.2" step="0.05" value="1.0" /></label>
-        <label><span>WETNESS</span><input id="rng-sculpt-wet" type="range" min="0" max="1" step="0.02" value="0.35" /></label>
-        <label><span>DRIVE</span><input id="rng-sculpt-drive" type="range" min="0" max="1" step="0.02" value="0.25" /></label>
-        <label><span>FLAP</span><input id="rng-sculpt-osc" type="range" min="0" max="1" step="0.02" value="0.5" /></label>
-      </div>
-      <div class="fdj-sculpt-actions">
-        <button id="btn-sculpt-raw" class="fdj-pill-cta" type="button">💨 Raw</button>
-        <button id="btn-sculpt-play" class="fdj-pill-cta is-primary" type="button">▶ Play</button>
-        <button class="fdj-pill-cta is-blue" data-close="modal-sculpt" type="button">Done</button>
-      </div>
-    </div>
-  </div>
+  <!-- Subtle Toast Notification -->
+  <div id="fdj-toast" class="fdj-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./js/fartSynth.js?v=21"></script>
-  <script src="./js/presets.js?v=21"></script>
-  <script src="./js/app.js?v=21"></script>
+  <script src="./js/fartSynth.js?v=28"></script>
+  <script src="./js/presets.js?v=28"></script>
+  <script src="./js/app.js?v=28"></script>
 </body>
 </html>
